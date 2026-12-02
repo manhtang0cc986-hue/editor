@@ -6,6 +6,7 @@ import {
   saveModelApiSettings,
 } from '@/lib/model-api-settings-server'
 import { guardSceneApiRequest } from '@/lib/scene-api-security'
+import { hasSameOrigin } from '@/lib/self-host-auth'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -19,7 +20,7 @@ export function GET(request: Request) {
 export async function POST(request: Request) {
   const blocked = guardSceneApiRequest(request)
   if (blocked) return blocked
-  if (request.headers.get('origin') !== new URL(request.url).origin)
+  if (!hasSameOrigin(request))
     return Response.json({ error: 'Origin not allowed.' }, { status: 403 })
 
   let input: ModelApiInput

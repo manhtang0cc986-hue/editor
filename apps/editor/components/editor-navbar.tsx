@@ -2,7 +2,7 @@
 
 import { usePascalI18n } from '@pascal-app/core'
 import { useEditor } from '@pascal-app/editor'
-import { Eye, Pencil, Share2 } from 'lucide-react'
+import { Eye, Pencil, Share2, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { PascalMark } from './app-shell'
@@ -18,6 +18,7 @@ interface EditorNavbarProps {
 
 export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
   const i18n = usePascalI18n()
+  const workspaceMode = useEditor((state) => state.workspaceMode)
   const [editing, setEditing] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const shareAnchorRef = useRef<HTMLDivElement>(null)
@@ -97,6 +98,30 @@ export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
             </button>
           )}
         </div>
+      </div>
+
+      <div className="ml-2 flex items-center rounded-lg border border-border/70 bg-background/35 p-0.5">
+        <button
+          type="button"
+          aria-pressed={workspaceMode === 'edit'}
+          onClick={() => useEditor.getState().setWorkspaceMode('edit')}
+          className="rounded-md px-3 py-1.5 font-medium text-xs text-muted-foreground transition-colors hover:bg-accent aria-pressed:bg-accent aria-pressed:text-foreground"
+        >
+          <Pencil className="mr-1.5 inline-block h-3.5 w-3.5" />
+          {i18n._({ id: 'app.editorNavbar.edit', message: 'Edit' })}
+        </button>
+        <button
+          type="button"
+          aria-pressed={workspaceMode === 'studio'}
+          onClick={() => {
+            useEditor.getState().setActiveSidebarPanel('house-agent')
+            useEditor.getState().setWorkspaceMode('studio')
+          }}
+          className="rounded-md px-3 py-1.5 font-medium text-xs text-muted-foreground transition-colors hover:bg-accent aria-pressed:bg-accent aria-pressed:text-foreground"
+        >
+          <Sparkles className="mr-1.5 inline-block h-3.5 w-3.5" />
+          {i18n._({ id: 'app.editorNavbar.studio', message: 'Studio' })}
+        </button>
       </div>
 
       <div className="flex-1" />

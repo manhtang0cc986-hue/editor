@@ -1,6 +1,7 @@
 import { AGENT_TOOL_CONTRACTS, type AgentToolContract } from '@pascal-app/core/agent-tools'
 import { z } from 'zod'
 import { HousePlanSchema, ImageGenPresetSchema, ImageGenSizeSchema } from './house-agent-protocol'
+import { shellTemplateInput } from './house-agent-shell-templates'
 
 const READ_TOOLS = new Set([
   'list_levels',
@@ -49,6 +50,13 @@ const WRITE_TOOLS = new Set([
 ])
 
 export const HOST_AGENT_CONTRACTS: readonly AgentToolContract[] = [
+  {
+    name: 'read_house_shell_template',
+    title: 'Read a residential shell template',
+    description:
+      'List residential planning templates or read a dimensioned example with level footprints, entry, porch or stair guidance and construction steps. This only returns planning data.',
+    input: shellTemplateInput.shape,
+  },
   {
     name: 'inspect_scene_guides',
     title: 'Inspect scene blueprint guides',

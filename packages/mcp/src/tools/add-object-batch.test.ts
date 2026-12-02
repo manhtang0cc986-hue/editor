@@ -73,6 +73,7 @@ describe('add_object in run_batch over MCP', () => {
   let directory: string
   let bridge: SceneBridge
   let client: Client
+  let store: SqliteSceneStore
   let compiles: string[]
 
   const host: GeometryScriptHost = {
@@ -86,9 +87,10 @@ describe('add_object in run_batch over MCP', () => {
   }
 
   async function connect(geometryScripts?: GeometryScriptHost) {
+    store = new SqliteSceneStore({ databasePath: join(directory, 'pascal.db') })
     const server = createPascalMcpServer({
       bridge,
-      store: new SqliteSceneStore({ databasePath: join(directory, 'pascal.db') }),
+      store,
       ...(geometryScripts ? { geometryScripts } : {}),
     })
     const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair()
@@ -116,6 +118,7 @@ describe('add_object in run_batch over MCP', () => {
 
   afterEach(async () => {
     await client.close()
+    store.close()
     rmSync(directory, { recursive: true, force: true })
   })
 

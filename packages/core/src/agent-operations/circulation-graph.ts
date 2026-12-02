@@ -1,11 +1,12 @@
 import { resolveLevelId } from '../lib/node-ancestry'
 import { containsPoint, difference, intersection, union } from '../lib/polygon-boolean'
 import { polygonInteriorPoint } from '../lib/polygon-label'
+import { queryNodes } from '../runtime/node-queries'
 import type { AnyNode, StairSegmentNode } from '../schema'
 import { getLevelAbove } from '../services/storey'
 import { stairBaseElevation } from '../systems/stair/stair-base-elevation'
 import { resolveStairArcDimensions } from '../systems/stair/stair-layout'
-import { resolveStairTotalRise } from '../systems/stair/stair-rise-query'
+import { resolveStairTotalRise, stairReachesStoreyAbove } from '../systems/stair/stair-rise-query'
 import { resolveStairWalkingPaths } from '../systems/stair/stair-walking-line'
 import { circulationNonSpaces } from './circulation-non-spaces'
 import {
@@ -608,6 +609,41 @@ function stairWalk(scene: SceneNodes, stair: Extract<AnyNode, { type: 'stair' }>
     endWidth: straight ? (segments.at(-1)?.width ?? width) : width,
     length,
   }
+}
+
+/** The first and last walking-line portals, sized to the flight and on their own floors. */
+export function stairLandingAreas(scene: SceneNodes, levelId: string) {
+  const areas = []
+  for (const stair of queryNodes<Extract<AnyNode, { type: 'stair' }>>(scene, { type: 'stair' })) {
+    const source = stair.fromLevelId ?? resolveLevelId(stair, scene)
+    if (!source) continue
+    const destination =
+      stair.toLevelId ??
+      (stairReachesStoreyAbove(stair, scene) ? getLevelAbove(source, scene)?.id : source)
+    if (source !== levelId && destination !== levelId) continue
+    const walk = stairWalk(scene, stair)
+    if (!walk) continue
+    for (const [floor, end, near, width] of [
+      [source, walk.first, walk.second, walk.startWidth],
+      [destination, walk.last, walk.previous, walk.endWidth],
+    ] as const) {
+      if (floor !== levelId) continue
+      const points = stairEndPoints(stair, end, near, LANDING_PROBE)
+      if (!points) continue
+      const { point, target } = points
+      const dx = (target[0] - point[0]) / LANDING_PROBE
+      const dz = (target[1] - point[1]) / LANDING_PROBE
+      areas.push({
+        id: stair.id,
+        x: (point[0] + target[0]) / 2,
+        z: (point[1] + target[1]) / 2,
+        angle: Math.atan2(dx, dz),
+        width,
+        depth: LANDING_PROBE,
+      })
+    }
+  }
+  return areas
 }
 
 function stairPath(

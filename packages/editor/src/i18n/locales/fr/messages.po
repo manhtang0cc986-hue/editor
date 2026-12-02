@@ -383,6 +383,14 @@ msgstr "Lames verticales"
 msgid "app.editorNavbar.allProjects"
 msgstr "Tous les projets"
 
+# Source-Hash: f7e6729d30cf78fb
+# Review: required
+# English: "Edit"
+#: apps/editor/components/editor-navbar.tsx
+#, fuzzy
+msgid "app.editorNavbar.edit"
+msgstr "Modifier"
+
 # Source-Hash: 20226b68d5467072
 # Review: required
 # AI-Provider: claude-code
@@ -413,6 +421,14 @@ msgstr "Nom du projet"
 msgid "app.editorNavbar.renameProject"
 msgstr "Renommer le projet"
 
+# Source-Hash: e994d6525f811641
+# Review: required
+# English: "Renders"
+#: apps/editor/components/scene-loader.tsx
+#, fuzzy
+msgid "app.editorNavbar.renders"
+msgstr "Rendus"
+
 # Source-Hash: 331e1584943b09b9
 # Review: required
 # AI-Provider: claude-code
@@ -423,6 +439,118 @@ msgstr "Renommer le projet"
 msgid "app.editorNavbar.share"
 msgstr "Partager"
 
+# Source-Hash: 7abc2dc6e39b1747
+# Review: required
+# English: "Studio"
+#: apps/editor/components/editor-navbar.tsx
+#, fuzzy
+msgid "app.editorNavbar.studio"
+msgstr "Atelier"
+
+# Source-Hash: e1a2789f2333f8c7
+# Review: required
+# English: "Generated images will appear here."
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.empty"
+msgstr "Les images générées apparaîtront ici."
+
+# Source-Hash: 0c4bbf0148cac2a5
+# Review: required
+# English: "Could not access the local image gallery."
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.error"
+msgstr "Impossible d’accéder à la galerie d’images locale."
+
+# Source-Hash: ed84eb993e1ed6bd
+# Review: required
+# English: "Favorite"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.favorite"
+msgstr "Favori"
+
+# Source-Hash: fe1f8148e322a164
+# Review: required
+# English: "Favorites"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.favorites"
+msgstr "Favoris"
+
+# Source-Hash: f9742c548b5f7a84
+# Review: required
+# English: "No matching images."
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.noMatch"
+msgstr "Aucune image correspondante."
+
+# Source-Hash: e994d6525f811641
+# Review: required
+# English: "Renders"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.renders"
+msgstr "Rendus"
+
+# Source-Hash: 64776b452c8278b6
+# Review: required
+# English: "Render #{batch} – v{version}"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.renderTitle"
+msgstr "Rendu #{batch} – v{version}"
+
+# Source-Hash: bd8bff0abdc4f5af
+# Review: required
+# English: "Search images"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.search"
+msgstr "Rechercher des images"
+
+# Source-Hash: a96e640d83c5ade6
+# Review: required
+# English: "Snapshots"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.snapshots"
+msgstr "Captures"
+
+# Source-Hash: e87e6bd9a7d6d667
+# Review: required
+# English: "Gallery"
+#: apps/editor/lib/image-gallery.ts
+#, fuzzy
+msgid "app.gallery.title"
+msgstr "Galerie"
+
+# Source-Hash: 5397d8be1e29249b
+# Review: required
+# English: "Today"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.today"
+msgstr "Aujourd’hui"
+
+# Source-Hash: a24b238849aa2d9d
+# Review: required
+# English: "Uploads"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.uploads"
+msgstr "Téléversements"
+
+# Source-Hash: 25ad263f60f3ed38
+# Review: required
+# English: "Continue"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.continue"
+msgstr "Continuer"
+
 # Source-Hash: 4bbf852f2e423f60
 # Review: required
 # English: "Tool details"
@@ -430,6 +558,78 @@ msgstr "Partager"
 #, fuzzy
 msgid "app.houseAgent.activity.details"
 msgstr "Détails de l’outil"
+
+# Source-Hash: b3ef5dd3097c0557
+# Review: required
+# English: "{duration} ms"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.duration"
+msgstr "{duration} ms"
+
+# Source-Hash: 33d04bd775e7b6c6
+# Review: required
+# English: "failed"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.failed"
+msgstr "Échecs"
+
+# Source-Hash: ccb5167cac54f979
+# Review: required
+# English: "steps"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.steps"
+msgstr "Étapes"
+
+# Source-Hash: 15b0fb141b767222
+# Review: required
+# English: "stopped"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.stopped"
+msgstr "Arrêtés"
+
+# Source-Hash: 8df2926035af0f1c
+# Review: required
+# English: "Activity"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.title"
+msgstr "Activité"
+
+# Source-Hash: 15b49733c152924d
+# Review: required
+# English: "{count} {kind} updated"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.updatedObjects"
+msgstr "{count} {kind} mis à jour"
+
+# Source-Hash: 0d60b5bf5dffe021
+# Review: required
+# English: "Verification found issues"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.verificationIssues"
+msgstr "La vérification a détecté des problèmes"
+
+# Source-Hash: 76c0fa2d53771c6e
+# Review: required
+# English: "Verification passed"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.verificationPassed"
+msgstr "Vérification réussie"
+
+# Source-Hash: cd3cd146211bff87
+# Review: required
+# English: "View details"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.viewDetails"
+msgstr "Voir les détails"
 
 # Source-Hash: 0ee699eacef84045
 # Review: required
@@ -779,6 +979,7 @@ msgstr "Veuillez analyser cette image architecturale générée, étudier son ag
 # Review: required
 # English: "Download"
 #: apps/editor/components/house-agent-image-studio.tsx
+#: apps/editor/components/image-gallery.tsx
 #, fuzzy
 msgid "app.houseAgent.imageStudio.download"
 msgstr "Télécharger"
@@ -1156,6 +1357,7 @@ msgstr "Vidéo"
 # Review: required
 # English: "Upload image"
 #: apps/editor/components/house-agent-image-studio.tsx
+#: apps/editor/components/image-gallery.tsx
 #, fuzzy
 msgid "app.houseAgent.imageStudio.uploadRef"
 msgstr "Importer image"
@@ -13942,6 +14144,7 @@ msgstr "Retour"
 # AI-Provider: claude-code
 # AI-Model: claude-opus-5-5
 # English: "Close"
+#: apps/editor/components/image-gallery.tsx
 #: packages/editor/src/components/ui/panels/panel-wrapper.tsx
 #, fuzzy
 msgid "editor.panels.panelWrapper.close"
@@ -16733,6 +16936,7 @@ msgstr "Terrain"
 # AI-Provider: claude-code
 # AI-Model: claude-opus-5-5
 # English: "All"
+#: apps/editor/components/image-gallery.tsx
 #: packages/editor/src/components/ui/sidebar/panels/items-panel/index.tsx
 #, fuzzy
 msgid "editor.sidebar.panels.itemsPanel.all"
@@ -19706,6 +19910,7 @@ msgstr "saisir une longueur"
 # AI-Provider: claude-code
 # AI-Model: claude-opus-5-5
 # English: "Loading…"
+#: apps/editor/components/image-gallery.tsx
 #: packages/editor/src/components/editor/views/host-view.tsx
 #, fuzzy
 msgid "editor.views.hostView.loading"

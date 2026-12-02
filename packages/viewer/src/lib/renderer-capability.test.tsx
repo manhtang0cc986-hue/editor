@@ -3,6 +3,7 @@
 import { describe, expect, mock, test } from 'bun:test'
 import {
   initializeGpuRenderer,
+  isRecoverableWebGPUError,
   type RendererBackendParameters,
   type RendererCapabilityCanvas,
 } from './renderer-capability'
@@ -14,6 +15,13 @@ function canvasWithContexts(contexts: Partial<Record<'webgl2', unknown>>) {
 }
 
 describe('GPU renderer capability and initialization', () => {
+  test('recovers from device-level WebGPU errors but ignores validation errors', () => {
+    expect(isRecoverableWebGPUError({ name: 'GPUInternalError' })).toBe(true)
+    expect(isRecoverableWebGPUError({ name: 'GPUOutOfMemoryError' })).toBe(true)
+    expect(isRecoverableWebGPUError({ name: 'GPUValidationError' })).toBe(false)
+    expect(isRecoverableWebGPUError(new Error('ordinary error'))).toBe(false)
+  })
+
   test('forces WebGL without requesting a WebGPU adapter', async () => {
     const requestAdapter = mock(async () => ({ requestDevice: async () => ({}) }))
     const createRenderer = mock(() => ({ init: async () => undefined }))

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { generateDesignImage, handleImageGenPost, imageConfiguration } from './house-agent-image'
+import { partitionSettledImageResults } from './house-agent-image-results'
 
 const PNG_1X1_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
@@ -170,6 +171,35 @@ describe('generateDesignImage', () => {
     expect(result.imageDataUrl).toBe(`data:image/png;base64,${PNG_1X1_BASE64}`)
   })
 
+  test('turns a remote image download timeout into a readable error', async () => {
+    const fakeFetch = (async (input: RequestInfo | URL) => {
+      if (String(input).endsWith('/images/generations')) {
+        return new Response(
+          JSON.stringify({ data: [{ url: 'https://cdn.example.com/render.png' }] }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+    }) as typeof fetch
+
+    await expect(
+      generateDesignImage(
+        {
+          prompt: 'Modern villa exterior',
+          config: {
+            baseUrl: 'https://img.example.com/v1',
+            model: 'gpt-image-1',
+            apiKey: 'img-key',
+            mode: 'images',
+          },
+        },
+        new AbortController().signal,
+        {} as NodeJS.ProcessEnv,
+        fakeFetch,
+      ),
+    ).rejects.toThrow('下载生成图片超时')
+  })
+
   test('throws a clear error when neither env nor client image credentials are configured', async () => {
     await expect(
       generateDesignImage(
@@ -206,6 +236,20 @@ describe('generateDesignImage', () => {
     ).rejects.toThrow(/API Key/)
 
     expect(fetchCalls).toBe(0)
+  })
+})
+
+describe('partitionSettledImageResults', () => {
+  test('keeps fulfilled image results when another variation fails', () => {
+    const result = partitionSettledImageResults([
+      { status: 'fulfilled', value: 'first-image' },
+      { status: 'rejected', reason: new Error('provider timeout') },
+      { status: 'fulfilled', value: 'third-image' },
+    ])
+
+    expect(result.values).toEqual(['first-image', 'third-image'])
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]).toBeInstanceOf(Error)
   })
 })
 

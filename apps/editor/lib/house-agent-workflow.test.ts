@@ -24,7 +24,7 @@ test('activity preserves phase order including a return to construction after in
       id: '1',
       name: 'create_room',
       status: 'completed',
-      result: { achieved: { created: { wall: 4, zone: 1 } } },
+      result: { achieved: { created: { wall: 4, zone: 1 }, updated: { room: 1 } } },
     },
     {
       id: '2',
@@ -43,6 +43,7 @@ test('activity preserves phase order including a return to construction after in
   ])
   expect(groups.map((group) => group.phase)).toEqual(['structure', 'check', 'structure', 'furnish'])
   expect(groups[0]?.created).toEqual({ wall: 4, zone: 1 })
+  expect(groups[0]?.updated).toEqual({ room: 1 })
   expect(groups[2]?.created).toEqual({})
 })
 

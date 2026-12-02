@@ -10,6 +10,7 @@ import {
 import { type AnyNode, type AssetInput, ItemNode, type WallNode, type ZoneNode } from '../schema'
 import { getWallLocalFaceZ } from '../systems/wall/wall-frame'
 import { type CatalogAsset, catalogItemFields } from './catalog-asset'
+import { stairLandingAreas } from './circulation-graph'
 import { collectDoorKeepouts, type DoorKeepout } from './door-clearance'
 import { type LevelTargetInput, targetLevel } from './level-target'
 import {
@@ -20,6 +21,7 @@ import {
 } from './plan-geometry'
 import { roofLevelRefusal } from './roof-writes'
 import { queryNodes } from './scene-queries'
+import { blockedStairLanding, type StairLandings } from './stair-landing-fit'
 import type { AgentOperation, SceneChanges, SceneNodes } from './types'
 
 type Entry = {
@@ -213,6 +215,7 @@ export const placeItems: AgentOperation<PlaceItemsInput> = (nodes, input, contex
   const level = targetLevel(nodes, input, context)
   const create: NonNullable<SceneChanges['create']> = []
   const doorsOn: Record<string, DoorKeepout[]> = {}
+  const landingsOn: Record<string, StairLandings> = {}
   const make = (asset: CatalogAsset, pose: Pose) => {
     const node = ItemNode.parse({
       name: asset.name,
@@ -310,6 +313,21 @@ export const placeItems: AgentOperation<PlaceItemsInput> = (nodes, input, contex
       queryNodes(nodes, { type: ['door', 'wall', 'level'] }),
       { levelId: floorId },
     )
+    landingsOn[floorId] ??= stairLandingAreas(nodes, floorId)
+    const landing = blockedStairLanding(
+      landingsOn[floorId],
+      x,
+      z,
+      (rotation * Math.PI) / 180,
+      asset.dimensions?.[0] ?? 1,
+      asset.dimensions?.[2] ?? 1,
+    )
+    if (landing)
+      return refused(
+        assetId,
+        'stair_blocked',
+        `Move ${asset.name} clear of the landing of stair ${landing.id}.`,
+      )
     const misfit = floorFit(nodes, floorId, entry, asset, doorsOn[floorId])
     if (misfit) return misfit
     const node = make(asset, {

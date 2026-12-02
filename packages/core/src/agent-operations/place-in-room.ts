@@ -1,6 +1,7 @@
 import { refuse } from '../agent-tools/refusal'
 import { type AnyNode, ItemNode } from '../schema'
 import { type CatalogAsset, catalogItemFields } from './catalog-asset'
+import { stairLandingAreas } from './circulation-graph'
 import {
   aabbsOverlap,
   collectDoorKeepouts,
@@ -14,6 +15,7 @@ import { classifyPlacement, collectOccupiedFootprints } from './layout-clearance
 import type { LevelTargetInput } from './level-target'
 import { pointInPolygon, polygonBounds, type Vec2 } from './plan-geometry'
 import { levelRole } from './scene-queries'
+import { blockedStairLanding, type StairLandings } from './stair-landing-fit'
 import type { AgentOperation } from './types'
 
 export type ClearanceArea = PlanAabb & { id: string }
@@ -70,6 +72,7 @@ function corners(pose: Pose, [width, , depth]: Dims): Vec2[] {
 }
 
 type Room = {
+  stairLandings: StairLandings
   bounds: ReturnType<typeof polygonBounds>
   center: Vec2
   doorKeepouts: PlanAabb[]
@@ -100,7 +103,16 @@ function fits(room: Room, pose: Pose, dims: Dims, itemGap?: number, occupied = r
     return false
   const blocked = (room.options.clearanceAreas ?? []).filter((area) => aabbsOverlap(aabb, area, 0))
   for (const area of blocked) room.blockedClearanceIds.add(area.id)
-  return blocked.length === 0
+  const landing = blockedStairLanding(
+    room.stairLandings,
+    pose.x,
+    pose.z,
+    rad(pose.rotationDeg),
+    dims[0],
+    dims[2],
+  )
+  if (landing) room.blockedClearanceIds.add(landing.id)
+  return blocked.length === 0 && !landing
 }
 
 const chosenYaw = (input: PlaceInRoomInput, preferred: number) =>
@@ -350,6 +362,7 @@ export const placeInRoom: AgentOperation<PlaceInRoomInput> = (nodes, input, cont
   const all = Object.values(nodes)
   const bounds = polygonBounds(polygon)
   const room: Room = {
+    stairLandings: stairLandingAreas(nodes, levelId),
     bounds,
     center: [bounds.centerX, bounds.centerZ],
     doorKeepouts: collectDoorKeepouts(all, { levelId }).map((door) => door.aabb),

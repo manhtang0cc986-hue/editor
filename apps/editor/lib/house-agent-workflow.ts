@@ -15,20 +15,29 @@ export function activityGroups(events: HouseAgentToolEvent[]) {
     phase: BuildPhase
     events: HouseAgentToolEvent[]
     created: Record<string, number>
+    updated: Record<string, number>
   }[] = []
   for (const event of events) {
     const phase = toolPhase(event.name)
     let group = groups.at(-1)
     if (!group || group.phase !== phase) {
-      group = { phase, events: [], created: {} }
+      group = { phase, events: [], created: {}, updated: {} }
       groups.push(group)
     }
     group.events.push(event)
     if (event.status !== 'completed') continue
-    const achieved = event.result?.achieved as { created?: Record<string, unknown> } | undefined
+    const achieved = event.result?.achieved as
+      | { created?: Record<string, unknown>; updated?: Record<string, unknown> }
+      | undefined
     for (const [kind, count] of Object.entries(achieved?.created ?? {})) {
-      if (typeof count === 'number' && Number.isSafeInteger(count) && count > 0)
+      if (typeof count === 'number' && Number.isSafeInteger(count) && count > 0) {
         group.created[kind] = (group.created[kind] ?? 0) + count
+      }
+    }
+    for (const [kind, count] of Object.entries(achieved?.updated ?? {})) {
+      if (typeof count === 'number' && Number.isSafeInteger(count) && count > 0) {
+        group.updated[kind] = (group.updated[kind] ?? 0) + count
+      }
     }
   }
   return groups

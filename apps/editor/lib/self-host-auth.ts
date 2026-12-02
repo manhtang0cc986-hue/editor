@@ -93,6 +93,17 @@ export function allowLoginAttempt(request: Request, now = Date.now()): boolean {
   return bucket.count <= LOGIN_ATTEMPTS_PER_MINUTE
 }
 
+export function hasSameOrigin(request: Request): boolean {
+  const url = new URL(request.url)
+  const origin = request.headers.get('origin')
+  // Next.js normalizes loopback IPs to localhost in the route handler's URL.
+  if (url.hostname === 'localhost' && isLoopbackRequest(request)) {
+    const host = request.headers.get('host') ?? url.host
+    return origin === `${url.protocol}//${host.toLowerCase()}`
+  }
+  return origin === url.origin
+}
+
 export function isLoopbackRequest(request: Request): boolean {
   const host = request.headers.get('host') ?? new URL(request.url).host
   return isLoopbackHostname(stripPort(host))

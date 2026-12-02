@@ -209,8 +209,10 @@ export function catalogReads(
         for (const id of Object.hasOwn(FURNISH_ROOM_ASSETS, roomType)
           ? FURNISH_ROOM_ASSETS[roomType]
           : []) {
-          ids.add(id)
-          placing.add(id)
+          const override = asRecord(args.assetOverrides)[id]
+          const assetId = typeof override === 'string' ? override : id
+          ids.add(assetId)
+          placing.add(assetId)
         }
         return
       }

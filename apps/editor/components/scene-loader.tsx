@@ -9,6 +9,7 @@ import {
   Editor,
   type SceneGraph,
   type SidebarTab,
+  useEditor,
 } from '@pascal-app/editor'
 import { PascalWebXRButton } from '@webxr/plugin/pascal-editor'
 import { Hammer, Layers, Package, Palette, Settings, Sparkles } from 'lucide-react'
@@ -188,18 +189,22 @@ export function SceneLoader(props: SceneLoaderProps) {
 
 function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
   const i18n = usePascalI18n()
+  const workspaceMode = useEditor((state) => state.workspaceMode)
   const catalogVersion = i18n.getVersion()
   // biome-ignore lint/correctness/useExhaustiveDependencies: labels re-translate on a locale switch or a late registerMessages
   const sidebarTabs = useMemo(
     () =>
       SIDEBAR_TABS.map((tab) => ({
         ...tab,
-        label: i18n._(tab.label),
+        label:
+          tab.id === 'house-agent' && workspaceMode === 'studio'
+            ? i18n._({ id: 'app.editorNavbar.renders', message: 'Renders' })
+            : i18n._(tab.label),
         ...(tab.id === 'house-agent'
           ? { component: () => <HouseAgentPanel embedded sceneId={initialMeta.id} /> }
           : {}),
       })),
-    [i18n, catalogVersion, initialMeta.id],
+    [i18n, catalogVersion, initialMeta.id, workspaceMode],
   )
   // A rename must reach the autosave body, which sends `meta.name`.
   const [renamedTo, setRenamedTo] = useState<string | null>(null)
@@ -224,6 +229,10 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const lightPreview = isLightPreviewQuery(searchParams)
+  const requestedView = searchParams.get('view')
+  useEffect(() => {
+    if (requestedView === 'split') useEditor.getState().setViewMode('split')
+  }, [requestedView, meta.id])
 
   const handleLoad = useCallback(async () => initialScene, [initialScene])
 

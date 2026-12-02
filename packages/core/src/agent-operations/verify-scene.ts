@@ -17,6 +17,7 @@ import {
   type LevelNode,
 } from '../schema'
 import { nodeSchemaForKind } from '../schema/compiled-node-parsers'
+import { getScaledDimensions } from '../schema/nodes/item'
 import { isCeilingGeometry } from '../services/roof-level'
 import { isRoofOnStoreyWalls } from '../services/roof-move'
 import { getStoredLevelHeight, getWallCoveringSlabs, getWallTop } from '../services/storey'
@@ -38,6 +39,7 @@ import {
   type CeilingObjectObservation,
   ceilingObjectObservations,
 } from './ceiling-object-observations'
+import { stairLandingAreas } from './circulation-graph'
 import { layoutIssuesFromScene } from './layout-clearance'
 import { wallResolvedHeight } from './level-reads'
 import { pointInPolygon, polygonContainsPolygon, type Vec2 } from './plan-geometry'
@@ -58,6 +60,7 @@ import {
   queryNodes,
 } from './scene-queries'
 import { reviewSince } from './scene-review'
+import { blockedStairLanding } from './stair-landing-fit'
 import type { AgentContext, AgentOperation, AgentOperationSteps, SceneNodes } from './types'
 import type { RoomUnreachableIssue } from './unreachable-rooms-check'
 import {
@@ -71,6 +74,13 @@ import { type WallObjectObservation, wallObjectObservations } from './wall-objec
 
 /** A problem verify_scene found, typed so it can be counted and acted on. */
 export type SceneIssue =
+  | {
+      type: 'stair_landing_blocked'
+      itemId: string
+      stairId: string
+      levelId: string
+      message: string
+    }
   | CeilingObjectObservation
   | WallObjectObservation
   | RoomFinding
@@ -423,6 +433,35 @@ export const verifySceneSteps: AgentOperationSteps<VerifySceneInput | undefined>
   for (const level of levels) {
     const { content, levelName } = level
     if (level.unread) continue
+    const landings = stairLandingAreas(nodes, level.levelId)
+    if (landings.length) {
+      for (const item of ofType(onLevel(level.levelId), 'item')) {
+        if (
+          item.parentId !== level.levelId ||
+          item.asset.attachTo ||
+          item.source ||
+          item.position[1] !== 0
+        )
+          continue
+        const [width, , depth] = getScaledDimensions(item)
+        const landing = blockedStairLanding(
+          landings,
+          item.position[0],
+          item.position[2],
+          item.rotation[1],
+          width,
+          depth,
+        )
+        if (landing)
+          issues.push({
+            type: 'stair_landing_blocked',
+            itemId: item.id,
+            stairId: landing.id,
+            levelId: level.levelId,
+            message: `${item.name ?? item.id} (${item.id}) blocks the landing approach of ${landing.id} on ${levelName}.`,
+          })
+      }
+    }
     const bodies = wallBodies(
       onLevel(level.levelId).filter(
         (node): node is AnyNode & { type: 'wall' } => node.type === 'wall',

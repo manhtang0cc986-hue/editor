@@ -272,6 +272,14 @@ msgstr "竖向板条"
 msgid "app.editorNavbar.allProjects"
 msgstr "所有项目"
 
+# Source-Hash: f7e6729d30cf78fb
+# Review: required
+# English: "Edit"
+#: apps/editor/components/editor-navbar.tsx
+#, fuzzy
+msgid "app.editorNavbar.edit"
+msgstr "编辑"
+
 # Source-Hash: 20226b68d5467072
 # Review: human
 # English: "Preview"
@@ -293,6 +301,14 @@ msgstr "项目名称"
 msgid "app.editorNavbar.renameProject"
 msgstr "重命名项目"
 
+# Source-Hash: e994d6525f811641
+# Review: required
+# English: "Renders"
+#: apps/editor/components/scene-loader.tsx
+#, fuzzy
+msgid "app.editorNavbar.renders"
+msgstr "效果图"
+
 # Source-Hash: 331e1584943b09b9
 # Review: human
 # English: "Share"
@@ -300,12 +316,196 @@ msgstr "重命名项目"
 msgid "app.editorNavbar.share"
 msgstr "分享"
 
+# Source-Hash: 7abc2dc6e39b1747
+# Review: required
+# English: "Studio"
+#: apps/editor/components/editor-navbar.tsx
+#, fuzzy
+msgid "app.editorNavbar.studio"
+msgstr "工作室"
+
+# Source-Hash: e1a2789f2333f8c7
+# Review: required
+# English: "Generated images will appear here."
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.empty"
+msgstr "生成的图片将在此显示。"
+
+# Source-Hash: 0c4bbf0148cac2a5
+# Review: required
+# English: "Could not access the local image gallery."
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.error"
+msgstr "无法访问本地图片库。"
+
+# Source-Hash: ed84eb993e1ed6bd
+# Review: required
+# English: "Favorite"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.favorite"
+msgstr "收藏"
+
+# Source-Hash: fe1f8148e322a164
+# Review: required
+# English: "Favorites"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.favorites"
+msgstr "收藏夹"
+
+# Source-Hash: f9742c548b5f7a84
+# Review: required
+# English: "No matching images."
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.noMatch"
+msgstr "没有匹配的图片。"
+
+# Source-Hash: e994d6525f811641
+# Review: required
+# English: "Renders"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.renders"
+msgstr "效果图"
+
+# Source-Hash: 64776b452c8278b6
+# Review: required
+# English: "Render #{batch} – v{version}"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.renderTitle"
+msgstr "效果图 #{batch} – v{version}"
+
+# Source-Hash: bd8bff0abdc4f5af
+# Review: required
+# English: "Search images"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.search"
+msgstr "搜索图片"
+
+# Source-Hash: a96e640d83c5ade6
+# Review: required
+# English: "Snapshots"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.snapshots"
+msgstr "快照"
+
+# Source-Hash: e87e6bd9a7d6d667
+# Review: required
+# English: "Gallery"
+#: apps/editor/lib/image-gallery.ts
+#, fuzzy
+msgid "app.gallery.title"
+msgstr "图库"
+
+# Source-Hash: 5397d8be1e29249b
+# Review: required
+# English: "Today"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.today"
+msgstr "今天"
+
+# Source-Hash: a24b238849aa2d9d
+# Review: required
+# English: "Uploads"
+#: apps/editor/components/image-gallery.tsx
+#, fuzzy
+msgid "app.gallery.uploads"
+msgstr "上传"
+
+# Source-Hash: 25ad263f60f3ed38
+# Review: required
+# English: "Continue"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.continue"
+msgstr "继续"
+
 # Source-Hash: 4bbf852f2e423f60
 # Review: human
 # English: "Tool details"
 #: apps/editor/components/house-agent-activity.tsx
 msgid "app.houseAgent.activity.details"
 msgstr "工具详情"
+
+# Source-Hash: b3ef5dd3097c0557
+# Review: required
+# English: "{duration} ms"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.duration"
+msgstr "{duration} 毫秒"
+
+# Source-Hash: 33d04bd775e7b6c6
+# Review: required
+# English: "failed"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.failed"
+msgstr "失败"
+
+# Source-Hash: ccb5167cac54f979
+# Review: required
+# English: "steps"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.steps"
+msgstr "步骤"
+
+# Source-Hash: 15b0fb141b767222
+# Review: required
+# English: "stopped"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.stopped"
+msgstr "已停止"
+
+# Source-Hash: 8df2926035af0f1c
+# Review: required
+# English: "Activity"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.title"
+msgstr "活动"
+
+# Source-Hash: 15b49733c152924d
+# Review: required
+# English: "{count} {kind} updated"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.updatedObjects"
+msgstr "{count} 个{kind}已更新"
+
+# Source-Hash: 0d60b5bf5dffe021
+# Review: required
+# English: "Verification found issues"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.verificationIssues"
+msgstr "校验发现问题"
+
+# Source-Hash: 76c0fa2d53771c6e
+# Review: required
+# English: "Verification passed"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.verificationPassed"
+msgstr "校验通过"
+
+# Source-Hash: cd3cd146211bff87
+# Review: required
+# English: "View details"
+#: apps/editor/components/house-agent-activity.tsx
+#, fuzzy
+msgid "app.houseAgent.activity.viewDetails"
+msgstr "查看详情"
 
 # Source-Hash: 0ee699eacef84045
 # Review: human
@@ -612,6 +812,7 @@ msgstr "请识图分析这张生成的设计效果图，提取建筑布局、体
 # Review: human
 # English: "Download"
 #: apps/editor/components/house-agent-image-studio.tsx
+#: apps/editor/components/image-gallery.tsx
 msgid "app.houseAgent.imageStudio.download"
 msgstr "下载图片"
 
@@ -942,6 +1143,7 @@ msgstr "视频"
 # Review: human
 # English: "Upload image"
 #: apps/editor/components/house-agent-image-studio.tsx
+#: apps/editor/components/image-gallery.tsx
 msgid "app.houseAgent.imageStudio.uploadRef"
 msgstr "上传图片"
 
@@ -10217,6 +10419,7 @@ msgstr "返回"
 # Source-Hash: d7cf5045c01b2eb9
 # Review: human
 # English: "Close"
+#: apps/editor/components/image-gallery.tsx
 #: packages/editor/src/components/ui/panels/panel-wrapper.tsx
 msgid "editor.panels.panelWrapper.close"
 msgstr "关闭"
@@ -12172,6 +12375,7 @@ msgstr "场地"
 # Source-Hash: 663175a9c461a96d
 # Review: human
 # English: "All"
+#: apps/editor/components/image-gallery.tsx
 #: packages/editor/src/components/ui/sidebar/panels/items-panel/index.tsx
 msgid "editor.sidebar.panels.itemsPanel.all"
 msgstr "全部"
@@ -14259,6 +14463,7 @@ msgstr "输入长度"
 # Source-Hash: 9e84d6d7b9885c4f
 # Review: human
 # English: "Loading…"
+#: apps/editor/components/image-gallery.tsx
 #: packages/editor/src/components/editor/views/host-view.tsx
 msgid "editor.views.hostView.loading"
 msgstr "加载中…"

@@ -33,6 +33,7 @@ export type HouseAgentStreamState = {
 
 export type HouseAgentRunOptions = {
   messages: AgentMessage[]
+  runId?: string
   mode: AgentMode
   signal: AbortSignal
   managedBuild?: boolean
@@ -183,6 +184,7 @@ function hasOrderedBuildStages(automation: NonNullable<HousePlan['automation']>)
 export async function runHouseAgent(options: HouseAgentRunOptions): Promise<HouseAgentRunResult> {
   const {
     signal,
+    runId,
     mode,
     request,
     requestStream,
@@ -303,7 +305,8 @@ export async function runHouseAgent(options: HouseAgentRunOptions): Promise<Hous
     if (new Set(toolCalls.map((call) => call.id)).size !== toolCalls.length) {
       return finish('error', 'The model returned duplicate tool call IDs.')
     }
-    messages.push(assistant)
+    const assistantMessage = runId ? { ...assistant, runId } : assistant
+    messages.push(assistantMessage)
     if (toolCalls.length === 0) {
       publish()
       if (
@@ -361,7 +364,9 @@ export async function runHouseAgent(options: HouseAgentRunOptions): Promise<Hous
           try {
             if (call.function.arguments.length > MAX_TOOL_TEXT)
               throw new Error('Arguments too large')
-            args = JSON.parse(call.function.arguments)
+            const rawArguments = call.function.arguments.trim()
+            const fencedArguments = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(rawArguments)
+            args = JSON.parse(fencedArguments?.[1] ?? rawArguments)
             if (!args || typeof args !== 'object' || Array.isArray(args))
               throw new Error('Expected an object')
           } catch {

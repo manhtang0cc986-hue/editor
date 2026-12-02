@@ -21,12 +21,65 @@ import { AGENT_TOOL_CASES, type AgentToolCase, finiteReadbackProblems } from './
 import { paintedKitchenScene } from './__fixtures__/room-cases'
 import { applyAgentOutcome } from './apply-outcome'
 import { assetCatalogSource, readCatalog } from './asset-catalog'
+import { stairLandingAreas } from './circulation-graph'
 import { AGENT_OPERATIONS, applySceneChanges } from './index'
 import { EMPTY_SESSION, keepInSession } from './scene-checkpoint'
 import type { AgentContext } from './types'
 
 // Layer 1 of 3: the core operations, on every shared tool's edge cases.
 describe('agent operations', () => {
+  test('floor furniture leaves both approaches to a rotated stair free', () => {
+    const lower = LevelNode.parse({ name: 'Ground', level: 0, height: 3 })
+    const upper = LevelNode.parse({ name: 'Upper', level: 1 })
+    const building = BuildingNode.parse({ children: [lower.id, upper.id] })
+    lower.parentId = building.id
+    upper.parentId = building.id
+    const flight = StairSegmentNode.parse({ height: 3, length: 4, width: 1.2 })
+    const stair = StairNode.parse({
+      parentId: lower.id,
+      fromLevelId: lower.id,
+      toLevelId: upper.id,
+      position: [3, 0, 5],
+      rotation: Math.PI / 3,
+      children: [flight.id],
+    })
+    lower.children = [stair.id]
+    flight.parentId = stair.id
+    const nodes = Object.fromEntries(
+      [building, lower, upper, stair, flight].map((node) => [node.id, node]),
+    )
+    const context = {
+      activeLevelId: lower.id,
+      catalog: [
+        {
+          id: 'chair',
+          name: 'Chair',
+          category: 'furniture',
+          thumbnail: '/chair.png',
+          src: '/chair.glb',
+          dimensions: [0.5, 0.8, 0.5] as [number, number, number],
+        },
+      ],
+    }
+    for (const level of [lower, upper]) {
+      const [landing] = stairLandingAreas(nodes, level.id)
+      expect(landing?.id).toBe(stair.id)
+      const x = landing!.x,
+        z = landing!.z
+      const result = AGENT_OPERATIONS.place_items(
+        nodes,
+        {
+          levelId: level.id,
+          items: [
+            { assetId: 'chair', x, z },
+            { assetId: 'chair', x: x + 5, z },
+          ],
+        },
+        context,
+      ).result
+      expect(result.items).toMatchObject([{ ok: false, code: 'stair_blocked' }, { ok: true }])
+    }
+  })
   for (const c of AGENT_TOOL_CASES) {
     if (c.surfaces && !c.surfaces.includes('core')) continue
     // A library is a list held whole, or a source the host reads before the call: the same answers.

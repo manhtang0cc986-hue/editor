@@ -52,6 +52,68 @@ const BUILD_INSTRUCTIONS = `For a build or repair request, finish the work in th
 - Verify with verify_scene after the last edit, before closing the final phase, and correct actionable findings within scope. After completing every phase, stop and report what was built or repaired, including remaining issues and the before/after condition for a repair. Every scene edit supports Undo.
 - When the user asks a read-only question, answer without starting construction.`
 
+function latestUserText(messages: AgentMessage[]): string {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message?.role !== 'user') continue
+    return typeof message.content === 'string'
+      ? message.content
+      : message.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n')
+  }
+  return ''
+}
+
+function isLargeHouseBrief(text: string): boolean {
+  const dimensions = /([\d.,]+)\s*(?:m|米)?\s*[x×*]\s*([\d.,]+)\s*(?:m|米)?/i.exec(text)
+  const area = dimensions
+    ? Number(dimensions[1]?.replace(',', '.')) * Number(dimensions[2]?.replace(',', '.'))
+    : 0
+  const threeOrMoreStoreys =
+    /\b(?:3|4|5|6|7|8|9|three|four|five|six|seven|eight|nine)\s*(?:-\s*)?(?:storeys?|stories|floors?|levels?)\b/i.test(
+      text,
+    ) || /(?:三|四|五|六|七|八|九|[3-9])\s*(?:层楼|层)/.test(text)
+  const multipleStoreys =
+    threeOrMoreStoreys ||
+    /\b(?:two|2)\s*(?:-\s*)?(?:storeys?|stories|floors?|levels?)\b/i.test(text)
+  return threeOrMoreStoreys || (multipleStoreys && area >= 140)
+}
+
+function hasSubmittedPlanAfterLatestUser(messages: AgentMessage[]): boolean {
+  let latestUserIndex = -1
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index]?.role === 'user') {
+      latestUserIndex = index
+      break
+    }
+  }
+  return messages
+    .slice(latestUserIndex + 1)
+    .some(
+      (message) =>
+        message.role === 'assistant' &&
+        message.tool_calls?.some((call) => call.function.name === 'submit_house_plan'),
+    )
+}
+
+function isLargeBuildPlanningTurn(messages: AgentMessage[], mode: AgentMode): boolean {
+  return (
+    mode === 'build' &&
+    isLargeHouseBrief(latestUserText(messages)) &&
+    !hasSubmittedPlanAfterLatestUser(messages)
+  )
+}
+
+function isTimeoutError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === 'TimeoutError' || /timed? ?out|timeout/i.test(error.message))
+  )
+}
+
+function largeBuildTimeoutMessage(): string {
+  return '大型建筑的首轮规划超过 10 分钟，请检查模型服务后重试。'
+}
+
 const PLAN_INSTRUCTIONS = `Plan only. Use inspection tools and submit_house_plan to record the layout, dimensions and their sources, non-overlapping room polygons with shared [x, z] edges, doors and windows, dimension/clearance checks, and numbered construction steps. Keep unresolved questions visible. Do not edit the scene.`
 
 export function validToolHistory(messages: AgentMessage[]): boolean {
@@ -130,9 +192,19 @@ function resolveRuntimeConfig(
   return { baseUrl, model, apiKey, reasoningEffort }
 }
 
-function serializeMessagesForUpstream(messages: AgentMessage[], mode: AgentMode) {
+function serializeMessagesForUpstream(
+  messages: AgentMessage[],
+  mode: AgentMode,
+  compactLargeBuildPlan = false,
+) {
   const instructions = mode === 'build' ? BUILD_INSTRUCTIONS : PLAN_INSTRUCTIONS
-  const systemPrompt = `${INSTRUCTIONS}\nMode: ${mode}. ${instructions}`
+  const largeBuildPlanningInstruction =
+    mode !== 'build'
+      ? ''
+      : compactLargeBuildPlan
+        ? '\nThis is the first planning turn for a large build. Immediately call submit_house_plan before using other tools.'
+        : '\nOn the first turn of a large build, submit_house_plan is the first tool call. Do not call search_assets before the plan has been recorded.'
+  const systemPrompt = `${INSTRUCTIONS}\nMode: ${mode}. ${instructions}${largeBuildPlanningInstruction}`
 
   return [
     { role: 'system', content: systemPrompt },
@@ -140,7 +212,10 @@ function serializeMessagesForUpstream(messages: AgentMessage[], mode: AgentMode)
       if (message.role !== 'assistant') return message
       return {
         role: 'assistant' as const,
-        content: message.content,
+        content:
+          message.content === null && message.reasoning_content && message.tool_calls?.length
+            ? ' '
+            : message.content,
         ...(message.tool_calls?.length ? { tool_calls: message.tool_calls } : {}),
         ...(message.reasoning_content && message.tool_calls?.length
           ? { reasoning_content: message.reasoning_content }
@@ -150,20 +225,24 @@ function serializeMessagesForUpstream(messages: AgentMessage[], mode: AgentMode)
   ]
 }
 
-function buildToolDefinitions(mode: AgentMode) {
-  return HOUSE_AGENT_TOOLS.filter((entry) => mode === 'build' || !entry.write).map(
-    ({ contract }) => ({
-      type: 'function' as const,
-      function: {
-        name: contract.name,
-        description: surfaceDescription(contract, 'chat'),
-        parameters: z.toJSONSchema(z.object(contract.input), {
-          io: 'input',
-          unrepresentable: 'any',
-        }),
-      },
-    }),
-  )
+function buildToolDefinitions(mode: AgentMode, compactLargeBuildPlan = false) {
+  return HOUSE_AGENT_TOOLS.filter((entry) =>
+    mode === 'plan'
+      ? !entry.write
+      : compactLargeBuildPlan
+        ? entry.contract.name === 'submit_house_plan'
+        : true,
+  ).map(({ contract }) => ({
+    type: 'function' as const,
+    function: {
+      name: contract.name,
+      description: surfaceDescription(contract, 'chat'),
+      parameters: z.toJSONSchema(z.object(contract.input), {
+        io: 'input',
+        unrepresentable: 'any',
+      }),
+    },
+  }))
 }
 
 /** Extract inline <think>...</think> reasoning if a model embeds thinking inside content. */
@@ -189,8 +268,10 @@ async function fetchUpstreamChat(
   fetchImpl: typeof fetch,
 ): Promise<Response> {
   const url = new URL(`${resolved.baseUrl}/chat/completions`)
-  const tools = buildToolDefinitions(mode)
-  const upstreamMessages = serializeMessagesForUpstream(messages, mode)
+  const compactLargeBuildPlan = isLargeBuildPlanningTurn(messages, mode)
+  const timeoutMs = compactLargeBuildPlan ? 10 * 60 * 1000 : 180_000
+  const tools = buildToolDefinitions(mode, compactLargeBuildPlan)
+  const upstreamMessages = serializeMessagesForUpstream(messages, mode, compactLargeBuildPlan)
 
   const send = (includeEffort: boolean) =>
     fetchImpl(url, {
@@ -209,7 +290,7 @@ async function fetchUpstreamChat(
           ? { reasoning_effort: resolved.reasoningEffort }
           : {}),
       }),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(180_000)]),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
       redirect: 'error',
     })
 
@@ -221,10 +302,12 @@ async function fetchUpstreamChat(
       await response.body?.cancel()
       response = await send(false)
     }
-  } catch {
-    throw new Error(
-      signal.aborted ? '请求已停止。' : '模型服务连接失败或超时，请检查服务地址和网络。',
-    )
+  } catch (error) {
+    if (signal.aborted) throw new Error('请求已停止。')
+    if (compactLargeBuildPlan && isTimeoutError(error)) {
+      throw new Error(largeBuildTimeoutMessage())
+    }
+    throw new Error('模型服务连接失败或超时，请检查服务地址和网络。')
   }
 
   if (!response.ok) {
@@ -300,6 +383,7 @@ export async function agentStepStream(
   configOverride?: AgentClientConfig,
 ): Promise<AssistantMessage> {
   if (!validToolHistory(messages)) throw new Error('对话工具记录不完整，请新建对话。')
+  const compactLargeBuildPlan = isLargeBuildPlanningTurn(messages, mode)
   const resolved = resolveRuntimeConfig(configOverride, env)
   const response = await fetchUpstreamChat(resolved, messages, mode, true, signal, fetchImpl)
   const contentType = response.headers.get('content-type') ?? ''
@@ -467,6 +551,11 @@ export async function agentStepStream(
         }
       }
     }
+  } catch (error) {
+    if (compactLargeBuildPlan && isTimeoutError(error)) {
+      throw new Error(largeBuildTimeoutMessage())
+    }
+    throw error
   } finally {
     await reader.cancel().catch(() => undefined)
   }
@@ -485,6 +574,20 @@ export async function agentStepStream(
     .sort(([a], [b]) => a - b)
     .map(([, call]) => call)
     .filter((call) => call.function.name.length > 0)
+
+  for (const call of assembledToolCalls) {
+    if (!call.id || !call.function.name) {
+      throw new Error('模型流式工具调用参数不完整。')
+    }
+    try {
+      const argumentsValue: unknown = JSON.parse(call.function.arguments)
+      if (!argumentsValue || typeof argumentsValue !== 'object' || Array.isArray(argumentsValue)) {
+        throw new Error('Expected a JSON object.')
+      }
+    } catch {
+      throw new Error('模型流式工具调用参数不完整。')
+    }
+  }
 
   const parsedAssistant = AgentAssistantSchema.safeParse({
     role: 'assistant',

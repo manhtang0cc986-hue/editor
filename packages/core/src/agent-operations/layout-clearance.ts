@@ -49,6 +49,7 @@ import {
   roundMm,
 } from './plan-clearance'
 import { distanceToSegment, pointInPolygon, type Vec2 } from './plan-geometry'
+import { blockedStairLanding, type StairLandings } from './stair-landing-fit'
 
 export {
   aabbsOverlap,
@@ -599,6 +600,7 @@ export type PlacementCandidate = {
 }
 
 export type PlacementRejectReason =
+  | 'blocks_stair_landing'
   | 'outside_bounds'
   | 'blocks_door_clearance'
   | 'overlaps_item'
@@ -730,6 +732,7 @@ export function generatePlacementCandidates(
 }
 
 export function findValidPlacement(args: {
+  stairLandings?: StairLandings
   primary: PlacementCandidate
   dimensions: [number, number, number] | number[] | undefined
   doorKeepouts: PlanAabb[]
@@ -771,6 +774,19 @@ export function findValidPlacement(args: {
     })
     if (reason === 'ok' && args.roomOutline && !insideOutline(c, args.dimensions, args.roomOutline))
       reason = 'outside_bounds'
+    if (
+      reason === 'ok' &&
+      args.stairLandings &&
+      blockedStairLanding(
+        args.stairLandings,
+        c.x,
+        c.z,
+        (c.rotationDeg * Math.PI) / 180,
+        args.dimensions?.[0] ?? 1,
+        args.dimensions?.[2] ?? 1,
+      )
+    )
+      reason = 'blocks_stair_landing'
     if (reason === 'ok') return { candidate: c, reason }
     refused ??= { at: c, reason }
   }

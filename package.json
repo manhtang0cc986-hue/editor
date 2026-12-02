@@ -88,6 +88,7 @@
     "tooling/*"
   ],
   "patchedDependencies": {
+    "@react-three/drei@10.7.9": "patches/@react-three%2Fdrei@10.7.9.patch",
     "iwer@2.3.0": "patches/iwer@2.3.0.patch",
     "three-bvh-csg@0.0.18": "patches/three-bvh-csg@0.0.18.patch",
     "three@0.187.0": "patches/three@0.187.0.patch"

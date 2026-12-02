@@ -11,6 +11,7 @@ import {
   MAX_AGENT_IMAGE_BYTES,
 } from './house-agent-protocol'
 import { readLimitedJson } from './house-agent-server'
+import { hasSameOrigin } from './self-host-auth'
 
 function normalizeImageMode(value: string | undefined): ImageGenMode {
   const parsed = ImageGenModeSchema.safeParse(value)
@@ -97,6 +98,14 @@ function shouldUseChatEndpoint(model: string, mode: ImageGenMode): boolean {
   return /gemini|nano-banana|image-preview|flash-image|pro-image|4o-image/i.test(model)
 }
 
+function isTimeoutError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const candidate = error as { name?: unknown; message?: unknown }
+  const name = typeof candidate.name === 'string' ? candidate.name.toLowerCase() : ''
+  const message = typeof candidate.message === 'string' ? candidate.message.toLowerCase() : ''
+  return name === 'timeouterror' || message.includes('operation was aborted due to timeout')
+}
+
 async function fetchRemoteImageAsDataUrl(
   imageUrl: string,
   signal: AbortSignal,
@@ -114,25 +123,31 @@ async function fetchRemoteImageAsDataUrl(
   if (!['http:', 'https:'].includes(parsed.protocol)) {
     throw new Error('生图返回了不支持的图片协议。')
   }
-  const response = await fetchImpl(parsed, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
-    redirect: 'error',
-  })
-  if (!response.ok) {
-    await response.body?.cancel()
-    throw new Error(`下载生成图片失败（HTTP ${response.status}）。`)
+  try {
+    const response = await fetchImpl(parsed, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+      redirect: 'error',
+    })
+    if (!response.ok) {
+      await response.body?.cancel()
+      throw new Error(`下载生成图片失败（HTTP ${response.status}）。`)
+    }
+    const contentType =
+      response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? ''
+    const allowedMime =
+      contentType === 'image/png' || contentType === 'image/jpeg' || contentType === 'image/webp'
+        ? contentType
+        : 'image/png'
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    if (bytes.byteLength === 0 || bytes.byteLength > MAX_AGENT_IMAGE_BYTES) {
+      throw new Error('生成图片大小超出限制。')
+    }
+    return `data:${allowedMime};base64,${Buffer.from(bytes).toString('base64')}`
+  } catch (error) {
+    if (signal.aborted) throw new Error('已取消生图。')
+    if (isTimeoutError(error)) throw new Error('下载生成图片超时，请重试或检查图片服务地址。')
+    throw error
   }
-  const contentType =
-    response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? ''
-  const allowedMime =
-    contentType === 'image/png' || contentType === 'image/jpeg' || contentType === 'image/webp'
-      ? contentType
-      : 'image/png'
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_AGENT_IMAGE_BYTES) {
-    throw new Error('生成图片大小超出限制。')
-  }
-  return `data:${allowedMime};base64,${Buffer.from(bytes).toString('base64')}`
 }
 
 function dataUrlToBlob(dataUrl: string): { blob: Blob; ext: string } {
@@ -393,7 +408,7 @@ export async function generateDesignImage(
 }
 
 export async function handleImageGenPost(request: Request): Promise<Response> {
-  if (request.headers.get('origin') !== new URL(request.url).origin) {
+  if (!hasSameOrigin(request)) {
     return Response.json({ error: 'Origin not allowed' }, { status: 403 })
   }
   let parsed: ImageGenRequest

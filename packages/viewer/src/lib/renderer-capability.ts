@@ -34,6 +34,12 @@ export type RendererInitializationResult<Renderer> =
   | { error?: unknown; status: 'unsupported' }
 
 const WEBGPU_INITIALIZATION_TIMEOUT_MS = 4000
+const RECOVERABLE_WEBGPU_ERROR_NAMES = new Set(['GPUInternalError', 'GPUOutOfMemoryError'])
+
+export function isRecoverableWebGPUError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null || !('name' in error)) return false
+  return typeof error.name === 'string' && RECOVERABLE_WEBGPU_ERROR_NAMES.has(error.name)
+}
 
 function browserGpu(): RendererGpu | null {
   if (typeof navigator === 'undefined') return null

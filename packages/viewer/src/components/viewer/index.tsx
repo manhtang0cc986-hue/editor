@@ -15,6 +15,7 @@ import { Canvas, extend, type ThreeElement, useFrame, useThree } from '@react-th
 import {
   type ComponentType,
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -29,7 +30,11 @@ import { applyIsolation, clearIsolation } from '../../lib/isolation'
 import { ensureKtx2Support } from '../../lib/ktx2-loader'
 import type { ColorPreset, RenderShading } from '../../lib/materials'
 import { choosePointerEvents, type ViewerBreadcrumbHandler } from '../../lib/pointer-events'
-import { initializeGpuRenderer, type RendererPowerPreference } from '../../lib/renderer-capability'
+import {
+  initializeGpuRenderer,
+  isRecoverableWebGPUError,
+  type RendererPowerPreference,
+} from '../../lib/renderer-capability'
 import { getSceneTheme } from '../../lib/scene-themes'
 import { installTextureNodeNullGuard } from '../../lib/texture-node-guard'
 import { viewerPreferenceStorage } from '../../lib/viewer-preference-storage'
@@ -193,27 +198,20 @@ function installEmptyDrawGuard(renderer: THREE.WebGPURenderer) {
   )
 }
 
-/**
- * Monitors the WebGPU device for loss / uncaptured errors and logs them.
- * WebGPU device loss can happen when:
- *  - Tab is backgrounded and OS reclaims GPU
- *  - Driver crash or GPU reset
- *  - Browser security policy kills the context
- */
-type WebGPUDeviceLossInfo = {
-  reason?: string
-  message?: string
-}
-
 type WebGPUDeviceLike = {
-  lost: Promise<WebGPUDeviceLossInfo>
   label?: string
   features?: Set<string>
   addEventListener?: (type: string, listener: EventListener) => void
   removeEventListener?: (type: string, listener: EventListener) => void
 }
 
-function GPUDeviceWatcher({ intentionalWebGL = false }: { intentionalWebGL?: boolean }) {
+function GPUDeviceWatcher({
+  intentionalWebGL = false,
+  onFatalError,
+}: {
+  intentionalWebGL?: boolean
+  onFatalError?: () => void
+}) {
   const gl = useThree((s) => s.gl)
 
   useEffect(() => {
@@ -239,24 +237,19 @@ function GPUDeviceWatcher({ intentionalWebGL = false }: { intentionalWebGL?: boo
       features: Array.from(device.features ?? []),
     })
 
-    device.lost.then((info: WebGPUDeviceLossInfo) => {
-      console.error(
-        `[viewer] WebGPU device lost: reason="${info.reason ?? 'unknown'}", message="${info.message ?? ''}". ` +
-          'The page must be reloaded to recover the GPU context.',
-      )
-    })
-
     // Uncaptured errors are normally silent (only console-warned by Chrome at
     // best). Pipe them to console.error so silent mobile crashes show up.
     const onUncapturedError = (event: any) => {
-      console.error('[viewer] WebGPU uncaptured error:', event?.error?.message, event?.error)
+      const error = event?.error
+      console.error('[viewer] WebGPU uncaptured error:', error?.message, error)
+      if (isRecoverableWebGPUError(error)) onFatalError?.()
     }
     device.addEventListener?.('uncapturederror', onUncapturedError)
 
     return () => {
       device.removeEventListener?.('uncapturederror', onUncapturedError)
     }
-  }, [gl, intentionalWebGL])
+  }, [gl, intentionalWebGL, onFatalError])
 
   return null
 }
@@ -571,7 +564,9 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(function Viewer(
     choosePointerEvents(undefined, (breadcrumb) => onBreadcrumbRef.current?.(breadcrumb)),
   )
 
+  const [recoverWithWebGL, setRecoverWithWebGL] = useState(false)
   const [rendererInitFailed, setRendererInitFailed] = useState(false)
+  const recoverFromWebGPUError = useCallback(() => setRecoverWithWebGL(true), [])
 
   const isDark = useViewer((state) => state.sceneAppearance.appearance === 'dark')
   const sceneTheme = useViewer((state) => state.sceneTheme)
@@ -664,7 +659,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(function Viewer(
   // Pixel-ratio cap per quality tier (touch devices default to Medium).
   const renderQuality = useViewer((state) => state.renderQuality)
   const softwareRenderer = useViewer((state) => state.softwareRenderer)
-  const maxDpr = MAX_DPR[renderQuality]
+  const maxDpr = recoverWithWebGL ? 1 : MAX_DPR[renderQuality]
   const showGpuFallback = rendererInitFailed
   // When we can't mount the GPU canvas, the SceneReadyTracker never mounts and
   // the host editor would otherwise wait on its scene-readiness timeout. Signal
@@ -692,7 +687,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(function Viewer(
       {(perf || PERF_OVERLAY_ENABLED) && <PerfPanel />}
       <Canvas
         ref={subscribeWallBuildInteractions}
-        key={immersiveActive ? 'webgl-xr' : 'webgpu'}
+        key={immersiveActive ? 'webgl-xr' : recoverWithWebGL ? 'webgl-recovery' : 'webgpu'}
         camera={{ position: [50, 50, 50], fov: 50 }}
         style={{
           backgroundColor: transparentBackground ? 'transparent' : isDark ? '#1f2433' : '#fafafa',
@@ -709,7 +704,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(function Viewer(
             if (cached) return cached
             const promise = (async () => {
               const result = await initializeGpuRenderer({
-                forceWebGL: immersiveActive,
+                forceWebGL: immersiveActive || recoverWithWebGL,
                 // Supplying `device` makes three skip its own `requestAdapter`,
                 // so R3F's `powerPreference` only reaches the GPU if we forward it.
                 powerPreference: props.powerPreference,
@@ -724,6 +719,13 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(function Viewer(
                     // when the device lacks 'timestamp-query'.
                     trackTimestamp: PERF_OVERLAY_ENABLED,
                   })
+                  if (backendParameters.device) {
+                    renderer.onDeviceLost = (info) => {
+                      if (!canvas?.isConnected) return
+                      console.warn('[viewer] WebGPU device lost, switching to WebGL2', info.message)
+                      recoverFromWebGPUError()
+                    }
+                  }
                   renderer.toneMapping = THREE.ACESFilmicToneMapping
                   renderer.toneMappingExposure =
                     useViewer.getState().sceneAppearance.toneMappingExposure
@@ -763,9 +765,13 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(function Viewer(
         }}
         shadows={{
           type: THREE.PCFShadowMap,
-          enabled: shadowsEnabled,
+          enabled: shadowsEnabled && !recoverWithWebGL,
         }}
       >
+        <GPUDeviceWatcher
+          intentionalWebGL={immersiveActive || recoverWithWebGL}
+          onFatalError={recoverFromWebGPUError}
+        />
         <ImmersiveXRPresentationProvider enabled={immersiveActive}>
           {ImmersiveSession ? (
             <ImmersiveSession>
@@ -795,7 +801,7 @@ const Viewer = forwardRef<ViewerHandle, ViewerProps>(function Viewer(
               />
               <ViewerScene
                 daylight={daylight}
-                disablePostFx={disablePostFx}
+                disablePostFx={disablePostFx || recoverWithWebGL}
                 hoverStyles={hoverStyles}
                 renderErrorHandlers={[onRenderError]}
                 onSceneReadyChange={onSceneReadyChange}
@@ -872,7 +878,6 @@ function ViewerScene({
       <ViewerCamera immersiveXR={immersiveXR} />
       {immersiveXR && <ImmersiveXRBackground />}
       <PointerRaycastLayers />
-      <GPUDeviceWatcher intentionalWebGL={immersiveXR} />
       <ToneMappingExposure />
       <SceneReadyTracker
         onSceneReadyChange={onSceneReadyChange}

@@ -29,13 +29,16 @@ import { useViewer } from '@pascal-app/viewer'
 import { z } from 'zod'
 import { getLocalAwareCatalog, getLocalAwareMaterials } from './house-agent-catalog'
 import { HOUSE_AGENT_OPERATIONS } from './house-agent-operations'
+import { housePlanGeometryError } from './house-agent-plan-geometry'
 import {
+  type HousePlan,
   HousePlanSchema,
   type ImageClientConfig,
   type ImageGenPreset,
   type ImageGenSize,
   MAX_AGENT_IMAGE_BYTES,
 } from './house-agent-protocol'
+import { readShellTemplate, shellTemplateInput } from './house-agent-shell-templates'
 import { HOUSE_AGENT_TOOLS } from './house-agent-tools'
 
 const MAX_PICTURE_EDGE = 1280
@@ -449,7 +452,13 @@ export async function executeHouseAgentTool(
     allowWrites,
     imageConfig,
     signal,
-  }: { allowWrites: boolean; imageConfig?: ImageClientConfig; signal?: AbortSignal },
+    plan,
+  }: {
+    allowWrites: boolean
+    imageConfig?: ImageClientConfig
+    signal?: AbortSignal
+    plan?: HousePlan
+  },
 ): Promise<Record<string, unknown>> {
   const entry = HOUSE_AGENT_TOOLS.find(({ contract }) => contract.name === name)
   if (!entry || (entry.write && !allowWrites)) {
@@ -463,6 +472,9 @@ export async function executeHouseAgentTool(
     return { error: 'Invalid tool arguments', details: parsed.error.issues }
   }
 
+  if (name === 'read_house_shell_template') {
+    return readShellTemplate(shellTemplateInput.parse(parsed.data))
+  }
   if (name === 'inspect_scene_guides') {
     return executeInspectSceneGuides(parsed.data as { levelId?: string })
   }
@@ -471,6 +483,8 @@ export async function executeHouseAgentTool(
   }
   if (name === 'submit_house_plan') {
     const plan = HousePlanSchema.parse(parsed.data)
+    const error = housePlanGeometryError(plan)
+    if (error) return { code: 'invalid_plan_geometry', error }
     return { status: 'plan_recorded', plan }
   }
   if (name === 'generate_design_image') {
@@ -535,6 +549,53 @@ export async function executeHouseAgentTool(
       materials: before.materials,
       assetViews,
     })
+    if (
+      name === 'verify_scene' &&
+      plan &&
+      !parsed.data.room &&
+      !parsed.data.type &&
+      Array.isArray(result.issues)
+    ) {
+      for (const room of plan.rooms) {
+        if (!room.furnishingSchedule?.length) continue
+        const zones = Object.values(before.nodes).filter(
+          (node) =>
+            node.type === 'zone' &&
+            node.name === room.name &&
+            before.nodes[node.parentId as keyof typeof before.nodes]?.name === room.level,
+        )
+        if (zones.length !== 1) {
+          result.issues.push({
+            type: 'room_furniture_missing',
+            message: `Cannot identify a unique room "${room.name}" on ${room.level} to verify its furniture.`,
+          })
+          continue
+        }
+        const inventory = scene.execute(
+          HOUSE_AGENT_OPERATIONS.find_by_type!,
+          { zoneId: zones[0]!.id, limit: Object.keys(before.nodes).length } as never,
+          { activeLevelId },
+        )
+        const counts = new Map<string, number>()
+        for (const { id } of inventory.results as { id: string }[]) {
+          const item = before.nodes[id as keyof typeof before.nodes]
+          if (item?.type === 'item') counts.set(item.asset.id, (counts.get(item.asset.id) ?? 0) + 1)
+        }
+        const required = new Map<string, number>()
+        for (const { assetId, quantity } of room.furnishingSchedule)
+          required.set(assetId, (required.get(assetId) ?? 0) + quantity)
+        for (const [assetId, quantity] of required) {
+          const actual = counts.get(assetId) ?? 0
+          if (actual < quantity)
+            result.issues.push({
+              type: 'room_furniture_missing',
+              zoneId: zones[0]!.id,
+              assetId,
+              message: `${room.name} on ${room.level} contains ${actual} of ${quantity} planned ${assetId}.`,
+            })
+        }
+      }
+    }
     const patch = scene.patch()
     if (!isEmptyScenePatch(patch)) {
       if (signal?.aborted) {

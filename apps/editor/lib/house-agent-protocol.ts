@@ -48,6 +48,7 @@ const part = z.union([
 export const AgentAssistantSchema = z.object({
   role: z.literal('assistant'),
   content: z.string().max(150_000).nullable(),
+  runId: z.string().min(1).max(200).optional(),
   /** Reasoning / thinking trace captured from reasoning_content, reasoning, or <think> tags. */
   reasoning_content: z.string().max(200_000).nullable().optional(),
   tool_calls: z.array(AgentToolCallSchema).max(16).optional(),
@@ -157,6 +158,18 @@ export const HousePlanRoomSchema = z.object({
   wallMaterial: z.string().max(120).optional(),
   openings: z.array(HousePlanOpeningSchema).max(24).optional(),
   assetIds: z.array(z.string().max(80)).max(32).optional(),
+  furnishingSchedule: z
+    .array(
+      z.object({
+        assetId: z.string().min(1).max(160),
+        quantity: z.number().int().positive(),
+      }),
+    )
+    .max(32)
+    .optional()
+    .describe(
+      'Required catalog pieces for this room and their quantities. Specify confirmed catalog IDs, including alternatives selected to fit.',
+    ),
 })
 
 export const HouseAutomationSchema = z.object({
@@ -198,6 +211,29 @@ export const HousePlanProgressSchema = z.object({
 export type HousePlanProgress = z.infer<typeof HousePlanProgressSchema>
 
 export const HousePlanSchema = z.object({
+  shell: z
+    .object({
+      basis: z
+        .string()
+        .min(1)
+        .max(300)
+        .describe('Template used and adaptations, or source of a custom footprint.'),
+      levels: z
+        .array(
+          z.object({
+            level: z.string().min(1).max(80),
+            footprintMeters: z.array(z.tuple([z.number(), z.number()])).min(3),
+            porchPolygonMeters: z
+              .array(z.tuple([z.number(), z.number()]))
+              .min(3)
+              .optional(),
+          }),
+        )
+        .min(1)
+        .max(80),
+      entryAndCirculation: z.string().min(1).max(600),
+    })
+    .optional(),
   automation: HouseAutomationSchema.optional(),
   title: z.string().min(1).max(140),
   summary: z.string().min(1).max(1000),

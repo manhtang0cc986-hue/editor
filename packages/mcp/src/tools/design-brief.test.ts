@@ -120,6 +120,7 @@ describe('the design brief over MCP', () => {
   let directory: string
   let bridge: SceneBridge
   let client: Client
+  let store: SqliteSceneStore
   let compiles: number
   let levelId: string
   let zoneId: string
@@ -168,9 +169,10 @@ describe('the design brief over MCP', () => {
     bridge.setScene({}, [])
     bridge.loadDefault()
     bridge.setActiveScene({ id: 'scene_brief', name: 'Brief' } as never)
+    store = new SqliteSceneStore({ databasePath: join(directory, 'pascal.db') })
     const server = createPascalMcpServer({
       bridge,
-      store: new SqliteSceneStore({ databasePath: join(directory, 'pascal.db') }),
+      store,
       geometryScripts: host,
       catalog,
     })
@@ -185,6 +187,7 @@ describe('the design brief over MCP', () => {
 
   afterEach(async () => {
     await client.close()
+    store.close()
     rmSync(directory, { recursive: true, force: true })
   })
 

@@ -33,6 +33,12 @@ export const furnishRoomTool = {
       .optional()
       .describe("The room's corners as [x, z] in metres, when there is no zoneId."),
     roomType: z.enum(FURNISHED_ROOM_TYPES).describe('What the room is for.'),
+    assetOverrides: z
+      .record(z.string(), z.string().min(1))
+      .optional()
+      .describe(
+        'Map stock set IDs to floor-standing catalog IDs returned by search_assets for the same function, for example a compact bathroom-sink or a different dining-table. Placement uses the selected model dimensions.',
+      ),
     doorWallIndex: z
       .number()
       .int()

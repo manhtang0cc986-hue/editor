@@ -18,7 +18,7 @@ import {
   Server,
   X,
 } from 'lucide-react'
-import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import {
   MODEL_API_CHANGED,
   MODEL_API_URL,
@@ -78,8 +78,9 @@ async function responseData(response: Response) {
   return data
 }
 
-export function ModelApiSettingsDialog() {
+export function ModelApiSettingsDialog({ imageTrigger }: { imageTrigger?: ReactNode } = {}) {
   const i18n = usePascalI18n()
+  const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const activeRequest = useRef<AbortController | null>(null)
   const [open, setOpen] = useState(false)
@@ -183,28 +184,38 @@ export function ModelApiSettingsDialog() {
     <>
       <button
         type="button"
-        className="group flex w-full items-center gap-3 rounded-2xl border border-indigo-500/25 bg-linear-to-br from-indigo-500/15 to-card p-3 text-left transition-colors hover:border-indigo-500/50"
+        className={
+          imageTrigger
+            ? 'flex w-full items-center gap-3 rounded-lg border border-white/15 bg-zinc-900/80 p-3 text-left hover:border-violet-400/60'
+            : 'group flex w-full items-center gap-3 rounded-2xl border border-indigo-500/25 bg-linear-to-br from-indigo-500/15 to-card p-3 text-left transition-colors hover:border-indigo-500/50'
+        }
         onClick={() => {
+          if (imageTrigger) setTarget('image')
           dialog.current?.showModal()
           setOpen(true)
         }}
       >
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-indigo-500/15 text-indigo-500 dark:text-indigo-300">
-          <KeyRound size={17} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold text-sm">
-            {i18n._({ id: 'app.houseAgent.modelPicker.settings', message: 'API settings' })}
-          </span>
-          <span className="block text-xs text-muted-foreground">
-            {i18n._({ id: 'app.modelApi.entry', message: 'Chat, image, video and 3D models' })}
-          </span>
-        </span>
-        <ArrowUpRight size={16} className="text-muted-foreground group-hover:text-indigo-400" />
+        {imageTrigger ?? (
+          <>
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-indigo-500/15 text-indigo-500 dark:text-indigo-300">
+              <KeyRound size={17} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-sm">
+                {i18n._({ id: 'app.houseAgent.modelPicker.settings', message: 'API settings' })}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {i18n._({ id: 'app.modelApi.entry', message: 'Chat, image, video and 3D models' })}
+              </span>
+            </span>
+            <ArrowUpRight size={16} className="text-muted-foreground group-hover:text-indigo-400" />
+          </>
+        )}
       </button>
       <dialog
+        onKeyDown={(event) => event.stopPropagation()}
         ref={dialog}
-        aria-labelledby="model-api-title"
+        aria-labelledby={titleId}
         className="m-auto max-h-[92dvh] w-[min(66rem,calc(100%-1.5rem))] max-w-none overflow-auto rounded-[1.5rem] border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/65 backdrop:backdrop-blur-sm"
         onClose={() => {
           setOpen(false)
@@ -222,7 +233,7 @@ export function ModelApiSettingsDialog() {
             <KeyRound size={21} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 id="model-api-title" className="font-semibold text-xl tracking-tight">
+            <h2 id={titleId} className="font-semibold text-xl tracking-tight">
               {i18n._({ id: 'app.houseAgent.modelPicker.settings', message: 'API settings' })}
             </h2>
             <p className="mt-0.5 text-muted-foreground text-sm">

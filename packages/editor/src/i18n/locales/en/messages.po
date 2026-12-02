@@ -156,6 +156,10 @@ msgid "app.editorNavbar.allProjects"
 msgstr "All projects"
 
 #: apps/editor/components/editor-navbar.tsx
+msgid "app.editorNavbar.edit"
+msgstr "Edit"
+
+#: apps/editor/components/editor-navbar.tsx
 msgid "app.editorNavbar.preview"
 msgstr "Preview"
 
@@ -167,13 +171,109 @@ msgstr "Project name"
 msgid "app.editorNavbar.renameProject"
 msgstr "Rename project"
 
+#: apps/editor/components/scene-loader.tsx
+msgid "app.editorNavbar.renders"
+msgstr "Renders"
+
 #: apps/editor/components/editor-navbar.tsx
 msgid "app.editorNavbar.share"
 msgstr "Share"
 
+#: apps/editor/components/editor-navbar.tsx
+msgid "app.editorNavbar.studio"
+msgstr "Studio"
+
+#: apps/editor/components/image-gallery.tsx
+msgid "app.gallery.empty"
+msgstr "Generated images will appear here."
+
+#: apps/editor/components/image-gallery.tsx
+msgid "app.gallery.error"
+msgstr "Could not access the local image gallery."
+
+#: apps/editor/components/image-gallery.tsx
+msgid "app.gallery.favorite"
+msgstr "Favorite"
+
+#: apps/editor/components/image-gallery.tsx
+msgid "app.gallery.favorites"
+msgstr "Favorites"
+
+#: apps/editor/components/image-gallery.tsx
+msgid "app.gallery.noMatch"
+msgstr "No matching images."
+
+#: apps/editor/components/image-gallery.tsx
+msgid "app.gallery.renders"
+msgstr "Renders"
+
+#: apps/editor/components/image-gallery.tsx
+msgid "app.gallery.renderTitle"
+msgstr "Render #{batch} – v{version}"
+
+#: apps/editor/components/image-gallery.tsx
+msgid "app.gallery.search"
+msgstr "Search images"
+
+#: apps/editor/components/image-gallery.tsx
+msgid "app.gallery.snapshots"
+msgstr "Snapshots"
+
+#: apps/editor/lib/image-gallery.ts
+msgid "app.gallery.title"
+msgstr "Gallery"
+
+#: apps/editor/components/image-gallery.tsx
+msgid "app.gallery.today"
+msgstr "Today"
+
+#: apps/editor/components/image-gallery.tsx
+msgid "app.gallery.uploads"
+msgstr "Uploads"
+
+#: apps/editor/components/house-agent-activity.tsx
+msgid "app.houseAgent.activity.continue"
+msgstr "Continue"
+
 #: apps/editor/components/house-agent-activity.tsx
 msgid "app.houseAgent.activity.details"
 msgstr "Tool details"
+
+#: apps/editor/components/house-agent-activity.tsx
+msgid "app.houseAgent.activity.duration"
+msgstr "{duration} ms"
+
+#: apps/editor/components/house-agent-activity.tsx
+msgid "app.houseAgent.activity.failed"
+msgstr "failed"
+
+#: apps/editor/components/house-agent-activity.tsx
+msgid "app.houseAgent.activity.steps"
+msgstr "steps"
+
+#: apps/editor/components/house-agent-activity.tsx
+msgid "app.houseAgent.activity.stopped"
+msgstr "stopped"
+
+#: apps/editor/components/house-agent-activity.tsx
+msgid "app.houseAgent.activity.title"
+msgstr "Activity"
+
+#: apps/editor/components/house-agent-activity.tsx
+msgid "app.houseAgent.activity.updatedObjects"
+msgstr "{count} {kind} updated"
+
+#: apps/editor/components/house-agent-activity.tsx
+msgid "app.houseAgent.activity.verificationIssues"
+msgstr "Verification found issues"
+
+#: apps/editor/components/house-agent-activity.tsx
+msgid "app.houseAgent.activity.verificationPassed"
+msgstr "Verification passed"
+
+#: apps/editor/components/house-agent-activity.tsx
+msgid "app.houseAgent.activity.viewDetails"
+msgstr "View details"
 
 #: apps/editor/components/house-agent-panel.tsx
 msgid "app.houseAgent.architect.pillLabel"
@@ -348,6 +448,7 @@ msgid "app.houseAgent.imageStudio.chatAttachPrefix"
 msgstr "Please study this generated architectural design image, analyze its layout, massing, materials, and proportions, and plan/build the 3D house:"
 
 #: apps/editor/components/house-agent-image-studio.tsx
+#: apps/editor/components/image-gallery.tsx
 msgid "app.houseAgent.imageStudio.download"
 msgstr "Download"
 
@@ -537,6 +638,7 @@ msgid "app.houseAgent.imageStudio.tabVideo"
 msgstr "Video"
 
 #: apps/editor/components/house-agent-image-studio.tsx
+#: apps/editor/components/image-gallery.tsx
 msgid "app.houseAgent.imageStudio.uploadRef"
 msgstr "Upload image"
 
@@ -5813,6 +5915,7 @@ msgstr "Selection"
 msgid "editor.panels.panelWrapper.back"
 msgstr "Back"
 
+#: apps/editor/components/image-gallery.tsx
 #: packages/editor/src/components/ui/panels/panel-wrapper.tsx
 msgid "editor.panels.panelWrapper.close"
 msgstr "Close"
@@ -6931,6 +7034,7 @@ msgstr "Settings"
 msgid "editor.sidebar.iconRail.site"
 msgstr "Site"
 
+#: apps/editor/components/image-gallery.tsx
 #: packages/editor/src/components/ui/sidebar/panels/items-panel/index.tsx
 msgid "editor.sidebar.panels.itemsPanel.all"
 msgstr "All"
@@ -8124,6 +8228,7 @@ msgstr "Target elevation: {elevation} m · click or Enter to place"
 msgid "editor.tools.distribution.distributionRunTool.typeALength"
 msgstr "type a length"
 
+#: apps/editor/components/image-gallery.tsx
 #: packages/editor/src/components/editor/views/host-view.tsx
 msgid "editor.views.hostView.loading"
 msgstr "Loading…"

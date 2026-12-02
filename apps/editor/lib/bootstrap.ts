@@ -8,7 +8,7 @@ import {
   registerNode,
 } from '@pascal-app/core'
 import { sdfChecksFromEnv, setSdfChecks } from '@pascal-app/core/usage-field'
-import { registerEditorHostPanel } from '@pascal-app/editor'
+import { registerEditorHostPanel, registerEditorHostView } from '@pascal-app/editor'
 import { builtinPlugin } from '@pascal-app/nodes'
 import { bonesHostPanel, bonesPlugin } from '@pascal-app/plugin-bones'
 import {
@@ -19,6 +19,15 @@ import {
 import { treesHostPanel, treesPlugin } from '@pascal-app/plugin-trees'
 import { configureViewer, registerViewerPresentation } from '@pascal-app/viewer'
 import { webXRHostPanel, webXRPlugin } from '@webxr/plugin'
+import { GALLERY_VIEW_ID, galleryLabel } from './image-gallery'
+
+registerEditorHostView({
+  id: GALLERY_VIEW_ID,
+  label: galleryLabel.message,
+  icon: { kind: 'url', src: '/icons/collection.webp' },
+  defaultPinned: true,
+  component: () => import('../components/image-gallery'),
+})
 
 configureViewer({
   sfxBaseUrl: '/audios/sfx',

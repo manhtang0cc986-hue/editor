@@ -68,6 +68,37 @@ test('sequential tools feed their results back to the model without changing the
   expect(config.messages).toHaveLength(1)
 })
 
+test('tags the final assistant message with the persisted run id', async () => {
+  const result = await runHouseAgent(
+    options({
+      runId: 'run-message-1',
+      request: async () => ({ role: 'assistant', content: 'Finished the build.' }),
+    }),
+  )
+  expect(result.messages.at(-1)).toMatchObject({ role: 'assistant', runId: 'run-message-1' })
+})
+
+test('tags tool-call assistant messages before publishing them for history recovery', async () => {
+  let round = 0
+  let persistedToolCallRunId: string | undefined
+  await runHouseAgent(
+    options({
+      runId: 'run-tool-call',
+      request: async () =>
+        round++ === 0 ? toolReply(['list_levels']) : { role: 'assistant', content: 'Finished.' },
+      onMessages: (messages) => {
+        if (messages.some((message) => message.role === 'tool')) {
+          const toolCall = messages.find(
+            (message) => message.role === 'assistant' && message.tool_calls,
+          )
+          if (toolCall?.role === 'assistant') persistedToolCallRunId = toolCall.runId
+        }
+      },
+    }),
+  )
+  expect(persistedToolCallRunId).toBe('run-tool-call')
+})
+
 test('planning refuses scene writes and unknown tools before calling the executor', async () => {
   const executed: string[] = []
   let round = 0
@@ -114,6 +145,26 @@ test('malformed arguments become tool errors without running the operation', asy
     role: 'tool',
     content: expect.stringContaining('invalid_arguments'),
   })
+})
+
+test('tool arguments accept a JSON object wrapped in a code fence', async () => {
+  let executed = false
+  let round = 0
+  const result = await runHouseAgent(
+    options({
+      request: async () =>
+        round++ === 0
+          ? toolReply(['list_levels'], '```json\n{"levelId":"level-1"}\n```')
+          : { role: 'assistant', content: 'Done.' },
+      execute: async (_name, args) => {
+        executed = true
+        expect(args).toEqual({ levelId: 'level-1' })
+        return { levels: [] }
+      },
+    }),
+  )
+  expect(executed).toBe(true)
+  expect(result.status).toBe('completed')
 })
 
 test('stopping while the model request is pending prevents all tool execution', async () => {

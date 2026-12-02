@@ -25,8 +25,10 @@ import { captureEphemeralViewport, executeHouseAgentTool } from '@/lib/house-age
 import {
   type ChatRecord,
   listAgentChats,
+  listAgentRuns,
   recentAgentMessages,
   saveAgentChat,
+  saveAgentRun,
 } from '@/lib/house-agent-history'
 import {
   type AgentClientConfig,
@@ -42,6 +44,15 @@ import {
   MAX_AGENT_IMAGE_BYTES,
   MAX_AGENT_IMAGES,
 } from '@/lib/house-agent-protocol'
+import {
+  type AgentRunRecord,
+  applyPhaseProgress,
+  applyToolEvent,
+  canResumeRun,
+  createRunRecord,
+  interruptRunningRun,
+  runStatusFromResult,
+} from '@/lib/house-agent-run-history'
 import {
   type HouseAgentStreamState,
   type HouseAgentToolEvent,
@@ -178,6 +189,7 @@ export function HouseAgentPanel({
   const [messages, setMessages] = useState<AgentMessage[]>([])
   const [streamState, setStreamState] = useState<HouseAgentStreamState | null>(null)
   const [events, setEvents] = useState<HouseAgentToolEvent[]>([])
+  const [run, setRun] = useState<AgentRunRecord | null>(null)
   const [currentPlan, setCurrentPlan] = useState<HousePlan | null>(null)
   const [planProgress, setPlanProgress] = useState<HousePlanProgress | null>(null)
   const [resumeWroteScene, setResumeWroteScene] = useState<boolean>()
@@ -196,6 +208,8 @@ export function HouseAgentPanel({
   const scroll = useRef<HTMLDivElement>(null)
   const followConversation = useRef(true)
   const historyRequest = useRef(0)
+  const runSaveQueue = useRef(Promise.resolve())
+  const runRef = useRef<AgentRunRecord | null>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const modelPicker = useRef<HTMLDivElement>(null)
@@ -222,12 +236,43 @@ export function HouseAgentPanel({
       : undefined
   const resumeLabel = i18n._({ id: 'app.houseAgent.resumeBuild', message: 'Resume build' })
 
+  function updateRun(next: AgentRunRecord) {
+    runRef.current = next
+    setRun(next)
+    runSaveQueue.current = runSaveQueue.current
+      .catch(() => undefined)
+      .then(() => saveAgentRun(next))
+      .catch(() => undefined)
+  }
+
   const runtimeOverride: AgentClientConfig = {
     ...(modelOverride ? { model: modelOverride } : {}),
     ...(effortOverride !== undefined || modelOverride ? { reasoningEffort } : {}),
   }
 
   useEffect(() => () => controller.current?.abort(), [])
+  useEffect(() => {
+    let cancelled = false
+    runRef.current = null
+    setRun(null)
+    void listAgentRuns(sceneId, chatId)
+      .then((records) => {
+        if (cancelled) return
+        const recovered = records.map((record) => {
+          if (record.status !== 'running') return record
+          const interrupted = interruptRunningRun(record)
+          void saveAgentRun(interrupted).catch(() => undefined)
+          return interrupted
+        })
+        const latest = recovered[0] ?? null
+        runRef.current = latest
+        setRun(latest)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [sceneId, chatId])
 
   useEffect(() => {
     if (!showArchitectPopover) return
@@ -426,6 +471,8 @@ export function HouseAgentPanel({
     setOpenItems([])
     setShowPicker(false)
     setEvents([])
+    runRef.current = null
+    setRun(null)
     try {
       const catalog = await getLocalAwareCatalog()
       const built = await buildVillaWithCommands({
@@ -484,6 +531,8 @@ export function HouseAgentPanel({
     setImages([])
     setDraft('')
     setHistory(null)
+    runRef.current = null
+    setRun(null)
   }
 
   async function showHistory() {
@@ -504,7 +553,11 @@ export function HouseAgentPanel({
 
   async function send(mode: AgentMode, resume = false) {
     if (controller.current || busy || reading || capturing || !effectiveConfigured) return
-    const checkpoint = resume ? unfinishedPlan : undefined
+    const storedCheckpoint =
+      run && canResumeRun(run) && run.checkpoint
+        ? { ...run.checkpoint, wroteScene: run.checkpoint.wroteScene ?? false }
+        : undefined
+    const checkpoint = resume ? (storedCheckpoint ?? unfinishedPlan) : undefined
     if (resume && (!checkpoint || draft.trim() || images.length)) return
     const rawText =
       (checkpoint ? resumeLabel : draft.trim()) ||
@@ -540,6 +593,7 @@ export function HouseAgentPanel({
     setNotice('')
     setOpenItems([])
     setShowPicker(false)
+    setEvents([])
     if (mode === 'plan') {
       setHasPlan(false)
       setCurrentPlan(null)
@@ -548,12 +602,24 @@ export function HouseAgentPanel({
     setMessages(next)
     setDraft('')
     setImages([])
+    const initialRun = createRunRecord({
+      id: crypto.randomUUID(),
+      sceneId,
+      chatId,
+      mode,
+      model: effectiveModelLabel || undefined,
+      ...(resume && run ? { parentRunId: run.id } : {}),
+      ...(checkpoint ? { checkpoint } : {}),
+    })
+    let workingRun = initialRun
+    updateRun(workingRun)
     try {
       let latestPlan = mode === 'plan' ? null : currentPlan
       let latestProgress = mode === 'plan' ? null : planProgress
       let workingPlan = checkpoint?.plan
       const result = await runHouseAgent({
         messages: next,
+        runId: initialRun.id,
         mode,
         signal: abort.signal,
         maxRounds: mode === 'build' ? 110 : 64,
@@ -563,6 +629,18 @@ export function HouseAgentPanel({
         onPhase: (progress) => {
           latestProgress = progress
           setPlanProgress(progress)
+          workingRun = applyPhaseProgress(workingRun, progress)
+          if (workingPlan) {
+            workingRun = {
+              ...workingRun,
+              checkpoint: {
+                plan: workingPlan,
+                progress,
+                wroteScene: workingRun.checkpoint?.wroteScene ?? checkpoint?.wroteScene ?? false,
+              },
+            }
+          }
+          updateRun(workingRun)
         },
         maxToolCalls: mode === 'build' ? 125 : 100,
         execute: executeHouseAgentTool,
@@ -574,10 +652,50 @@ export function HouseAgentPanel({
           latestPlan = plan
           workingPlan = plan
           setCurrentPlan(plan)
+          if (latestProgress) {
+            workingRun = {
+              ...workingRun,
+              checkpoint: {
+                plan,
+                progress: latestProgress,
+                wroteScene: workingRun.checkpoint?.wroteScene ?? checkpoint?.wroteScene ?? false,
+              },
+            }
+          }
+          updateRun(workingRun)
         },
-        onTool: (event) =>
-          setEvents((previous) => [...previous.filter((item) => item.id !== event.id), event]),
+        onTool: (event) => {
+          setEvents((previous) => [...previous.filter((item) => item.id !== event.id), event])
+          workingRun = applyToolEvent(workingRun, event)
+          updateRun(workingRun)
+        },
       })
+      const resumable =
+        result.status !== 'completed' &&
+        mode === 'build' &&
+        workingPlan?.automation &&
+        latestProgress &&
+        latestProgress.completed < latestProgress.total
+          ? Boolean(result.wroteScene)
+          : undefined
+      const finalCheckpoint =
+        workingPlan && latestProgress
+          ? {
+              plan: workingPlan,
+              progress: latestProgress,
+              wroteScene: result.wroteScene ?? checkpoint?.wroteScene ?? false,
+            }
+          : workingRun.checkpoint
+      workingRun = {
+        ...workingRun,
+        status: runStatusFromResult(result.status),
+        updatedAt: Date.now(),
+        completedAt: Date.now(),
+        ...(result.error ? { error: result.error } : {}),
+        ...(result.verifyResult ? { verifyResult: result.verifyResult } : {}),
+        ...(finalCheckpoint ? { checkpoint: finalCheckpoint } : {}),
+      }
+      updateRun(workingRun)
       if (result.status === 'error' && result.messages.length === next.length && !checkpoint) {
         setMessages(messages)
         setDraft(draft)
@@ -588,14 +706,6 @@ export function HouseAgentPanel({
         setNotice(result.error ?? '')
         return
       }
-      const resumable =
-        result.status !== 'completed' &&
-        mode === 'build' &&
-        workingPlan?.automation &&
-        latestProgress &&
-        latestProgress.completed < latestProgress.total
-          ? Boolean(result.wroteScene)
-          : undefined
       setResumeWroteScene(resumable)
       setOpenItems(result.verifyResult?.issues ?? [])
       const planPending =
@@ -661,7 +771,18 @@ export function HouseAgentPanel({
         )
       }
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error))
+      const message = error instanceof Error ? error.message : String(error)
+      setNotice(message)
+      if (workingRun.status === 'running') {
+        workingRun = {
+          ...workingRun,
+          status: 'failed',
+          updatedAt: Date.now(),
+          completedAt: Date.now(),
+          error: message,
+        }
+        updateRun(workingRun)
+      }
     } finally {
       controller.current = null
       setStreamState(null)
@@ -974,7 +1095,14 @@ export function HouseAgentPanel({
                 </article>
               )}
 
-              {events.length > 0 && <HouseAgentActivity events={events} />}
+              {run ? (
+                <HouseAgentActivity
+                  run={run}
+                  onResume={canResumeRun(run) ? () => void send('build', true) : undefined}
+                />
+              ) : (
+                events.length > 0 && <HouseAgentActivity events={events} />
+              )}
               {openItems.length > 0 && (
                 <div className="rounded-xl border border-amber-500/25 bg-amber-950/20 p-3 text-xs">
                   <h3 className="mb-2 font-medium text-amber-200">

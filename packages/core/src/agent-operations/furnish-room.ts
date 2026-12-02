@@ -3,6 +3,7 @@ import { refuse } from '../agent-tools/refusal'
 import { OTHER_SOURCES } from '../agent-tools/sources'
 import { type AssetInput, ItemNode, type WallNode } from '../schema'
 import { catalogItemFields } from './catalog-asset'
+import { stairLandingAreas } from './circulation-graph'
 import { edgeProjection } from './create-room'
 import {
   collectDoorKeepouts,
@@ -16,6 +17,7 @@ import { furnitureKind } from './furniture-kind'
 import {
   collectOccupiedFootprints,
   findValidPlacement,
+  generatePlacementCandidates,
   lateralSteps,
   MID_ROOM_DISTANCE_M,
   PLACEMENT_INSETS_M,
@@ -33,6 +35,7 @@ type FurnishRoomInput = LevelTargetInput & {
   polygon?: number[][]
   roomType: RoomType
   doorWallIndex?: number
+  assetOverrides?: Record<string, string>
 }
 
 /** Every catalog id a room type's set may take, whatever the room's size: what a host reads first. */
@@ -211,8 +214,8 @@ function layout(
       break
     case 'dining': {
       free('dining-table', bounds.centerX, bounds.centerZ)
-      const ahead = depth('dining-table') / 2 + depth('dining-chair') / 2
-      const beside = width('dining-table') / 2 + depth('dining-chair') / 2
+      const ahead = depth('dining-table') / 2 + depth('dining-chair') / 2 + 0.09
+      const beside = width('dining-table') / 2 + depth('dining-chair') / 2 + 0.09
       free('dining-chair', bounds.centerX, bounds.centerZ - ahead)
       free('dining-chair', bounds.centerX, bounds.centerZ + ahead, 180)
       if (Math.min(bounds.width, bounds.depth) >= 3) {
@@ -237,6 +240,7 @@ function layout(
 }
 
 const SKIP_REASONS = {
+  blocks_stair_landing: 'blocks the stair landing',
   outside_bounds: 'outside the room',
   overlaps_item: 'overlaps another item',
   off_wall: 'no wall to stand against there',
@@ -329,38 +333,102 @@ export const furnishRoom: AgentOperation<FurnishRoomInput> = (nodes, input, cont
   )
   const { minX, maxX, minZ, maxZ } = polygonBounds(polygon)
   const walls = wallFacesOn(all, levelId)
+  const stairLandings = stairLandingAreas(nodes, levelId)
+  const assets = new Map(
+    FURNISH_ROOM_ASSETS[input.roomType].map((slot) => {
+      const id = input.assetOverrides?.[slot] ?? slot
+      return [slot, catalog.find((entry) => entry.id === id)]
+    }),
+  )
+  const sizes = [...assets].flatMap(([slot, asset]) => (asset ? [{ ...asset, id: slot }] : []))
+  const poses = layout(input.roomType, polygon, doorWall, sizes)
+  // Try the table and its seats together before committing the first free table position.
+  if (input.roomType === 'dining' && poses[0] && poses.every((pose) => assets.get(pose.assetId))) {
+    const table = poses[0]
+    const origins = generatePlacementCandidates(table, { insetsM: lateralSteps(-1.2, 1.2) })
+    for (const origin of origins) {
+      const dx = origin.x - table.x
+      const dz = origin.z - table.z
+      const free = poses.every(
+        (pose) =>
+          findValidPlacement({
+            primary: { ...pose, x: pose.x + dx, z: pose.z + dz },
+            dimensions: assets.get(pose.assetId)?.dimensions,
+            roomBounds: { minX, maxX, minZ, maxZ },
+            roomOutline: polygon,
+            occupied,
+            stairLandings,
+            doorKeepouts: keepouts,
+            lateralsM: [0],
+            insetsM: [0],
+          }).candidate,
+      )
+      if (!free) continue
+      for (const pose of poses) {
+        pose.x += dx
+        pose.z += dz
+      }
+      break
+    }
+  }
 
   const items: ItemNode[] = []
   const skipped: string[] = []
   // How far each piece was moved off the spot the layout gave it, for the pieces that follow it.
   const moved = new Map<string, Vec2>()
-  for (const pose of layout(input.roomType, polygon, doorWall, catalog)) {
-    const asset = catalog.find((entry) => entry.id === pose.assetId)
+  for (const pose of poses) {
+    const asset = assets.get(pose.assetId)
     if (!asset) {
-      skipped.push(`${pose.assetId}: not in the catalog`)
+      skipped.push(`${input.assetOverrides?.[pose.assetId] ?? pose.assetId}: not in the catalog`)
       continue
     }
+    if (asset.attachTo) {
+      skipped.push(
+        `${asset.id}: requires a ${asset.attachTo} host; use place_items with its targetNodeId`,
+      )
+      continue
+    }
+    const tableMove = pose.assetId === 'dining-chair' ? moved.get('dining-table') : undefined
     // Along its own wall only: a TV across the room slides as its sofa did and stays on its wall.
     const lead = pose.follows ? moved.get(pose.follows) : undefined
     const slide = lead && pose.along ? lead[0] * pose.along.x + lead[1] * pose.along.z : 0
     const spot = {
-      x: pose.x + (pose.along?.x ?? 0) * slide,
-      z: pose.z + (pose.along?.z ?? 0) * slide,
+      x: pose.x + (pose.along?.x ?? 0) * slide + (tableMove?.[0] ?? 0),
+      z: pose.z + (pose.along?.z ?? 0) * slide + (tableMove?.[1] ?? 0),
       rotationDeg: pose.rotationDeg,
     }
-    const found = findValidPlacement({
+    const placement = {
       primary: spot,
       dimensions: asset.dimensions,
       doorKeepouts: keepouts,
       occupied,
       roomBounds: { minX, maxX, minZ, maxZ },
       roomOutline: polygon,
+      stairLandings,
       along: pose.along,
       inward: pose.inward,
       ...(pose.wall && furnitureKind(asset) === 'wall'
         ? againstItsWall(pose.wall, pose.wall.lateral + slide, asset.dimensions?.[0] ?? 1, walls)
         : {}),
-    })
+    }
+    let found = findValidPlacement(placement)
+    if (!found.candidate && input.roomType === 'bathroom') {
+      for (let edge = 0; edge < polygon.length && !found.candidate; edge++) {
+        const frame = edgeFrame(polygon, edge, [(minX + maxX) / 2, (minZ + maxZ) / 2])
+        const offset = (asset.dimensions?.[2] ?? 1) / 2 + WALL_GAP
+        found = findValidPlacement({
+          ...placement,
+          along: frame.along,
+          inward: frame.inward,
+          primary: {
+            x: frame.mid[0] + frame.inward.x * offset,
+            z: frame.mid[1] + frame.inward.z * offset,
+            rotationDeg: frame.facing,
+          },
+          ...againstItsWall(frame, 0, asset.dimensions?.[0] ?? 1, walls),
+        })
+      }
+    }
     if (!found.candidate) {
       const at = found.refused ?? spot
       skipped.push(skipReason(asset, at, found.reason, { minX, maxX, minZ, maxZ }, doorKeepouts))

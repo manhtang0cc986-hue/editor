@@ -3,6 +3,7 @@ import { hydrateProcessEnvFromFile } from '@/lib/house-agent-env'
 import { imageConfiguration } from '@/lib/house-agent-image'
 import { AgentReasoningEffortSchema, type DetectedModelItem } from '@/lib/house-agent-protocol'
 import { agentConfiguration, readLimitedJson } from '@/lib/house-agent-server'
+import { hasSameOrigin } from '@/lib/self-host-auth'
 
 export const runtime = 'nodejs'
 
@@ -67,7 +68,7 @@ function modelKind(id: string, model: z.infer<typeof ModelSchema>): DetectedMode
 
 export async function POST(request: Request) {
   hydrateProcessEnvFromFile()
-  if (request.headers.get('origin') !== new URL(request.url).origin) {
+  if (!hasSameOrigin(request)) {
     return Response.json({ error: 'Origin not allowed' }, { status: 403 })
   }
 
